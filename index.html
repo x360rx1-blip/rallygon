@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>RALLYGON — Rally Racing Simulator</title>
+<meta name="description" content="RALLYGON — ultra-realistic 3D rally simulator: WRC/Group B physics, 3 cars, 3 stages, co-driver pace notes. RU/EN." />
+<link rel="stylesheet" href="src/ui/style.css" />
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+    "cannon-es": "https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"
+  }
+}
+</script>
+</head>
+<body>
+<div id="scene-container"></div>
+<div id="vignette"></div>
+
+<!-- ======= TOP BAR (menus) ======= -->
+<header id="topbar">
+  <div class="brand-small">RALLY<span>GON</span></div>
+  <div class="lang-switch" role="group" aria-label="Language">
+    <button class="lang-btn" data-lang="ru">RU</button>
+    <button class="lang-btn" data-lang="en">EN</button>
+    <button class="lang-btn" data-lang="de">DE</button>
+    <button class="lang-btn" data-lang="es">ES</button>
+    <button class="lang-btn" data-lang="fi">FI</button>
+  </div>
+</header>
+
+<!-- ======= LOADING ======= -->
+<section id="loading-screen" class="overlay-screen">
+  <div class="loading-box">
+    <div class="game-logo">RALLY<span>GON</span></div>
+    <p class="loading-hint" data-i18n="loading.hint">Загружаем трассы…</p>
+    <div class="load-bar"><div id="load-bar-fill"></div></div>
+    <div id="load-status">…</div>
+    <div id="load-log"></div>
+  </div>
+</section>
+
+<!-- ======= MAIN MENU ======= -->
+<section id="screen-main" class="overlay-screen hidden">
+  <div class="menu-panel">
+    <div class="flag-ribbon"></div>
+    <div class="game-logo big">RALLY<span>GON</span></div>
+    <div id="menu-showcase" class="menu-showcase"></div>
+    <p class="subtitle" data-i18n="app.subtitle">Раллийный симулятор</p>
+    <p class="tagline" data-i18n="menu.tagline">Три легендарных автомобиля…</p>
+    <nav class="main-menu">
+      <button class="menu-btn primary" data-nav="tracks" data-i18n="menu.start">Начать гонку</button>
+      <button class="menu-btn" data-nav="garage" data-i18n="menu.garage">Гараж и настройки</button>
+      <button class="menu-btn" data-nav="settings" data-i18n="menu.settings">Настройки</button>
+      <button class="menu-btn" data-nav="help" data-i18n="menu.how">Управление</button>
+    </nav>
+    <p class="hint-line" data-i18n="menu.pressEnter">Нажмите Enter</p>
+  </div>
+</section>
+
+<!-- ======= TRACK SELECT ======= -->
+<section id="screen-tracks" class="overlay-screen hidden">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 data-i18n="tracks.title">Выбор этапа</h2>
+      <p class="sheet-hint" data-i18n="tracks.hint">Нажмите на карточку этапа</p>
+    </div>
+    <div id="track-cards" class="cards-row"></div>
+    <div class="sheet-foot">
+      <button class="menu-btn small back-btn" data-back="main" data-i18n="common.back">Назад</button>
+    </div>
+  </div>
+</section>
+
+<!-- ======= GARAGE ======= -->
+<section id="screen-garage" class="overlay-screen hidden">
+  <div class="sheet wide">
+    <div class="sheet-head">
+      <h2 data-i18n="garage.title">Гараж</h2>
+      <p class="sheet-hint"><span data-i18n="garage.hint">Выберите автомобиль…</span> · <span id="garage-stage-line"></span></p>
+    </div>
+    <div id="car-cards" class="cards-row"></div>
+
+    <div class="setup-panel">
+      <div class="setup-col">
+        <label class="setup-label"><span data-i18n="garage.suspension">Жёсткость подвески</span> <b id="setup-stiffness-val">100%</b></label>
+        <div class="range-row"><span data-i18n="garage.suspensionSoft">Мягкая</span>
+          <input id="setup-stiffness" type="range" min="70" max="140" step="1" value="100" />
+          <span data-i18n="garage.suspensionHard">Жёсткая</span></div>
+        <label class="setup-label"><span data-i18n="garage.brakeBias">Распределение тормозов (перед / зад)</span> <b id="setup-brake-val">62 / 38</b></label>
+        <input id="setup-brake" type="range" min="50" max="80" step="1" value="62" class="full-range" />
+        <label class="setup-label" data-i18n="garage.gearbox">Коробка передач</label>
+        <div class="seg-row" id="gearbox-mode-row">
+          <button class="seg-btn" data-gearbox="auto" data-i18n="gearbox.auto">Автоматическая</button>
+          <button class="seg-btn" data-gearbox="manual" data-i18n="gearbox.manual">Ручная (E / Q)</button>
+        </div>
+      </div>
+      <div class="setup-col">
+        <label class="setup-label" data-i18n="garage.compound">Состав резины</label>
+        <div class="seg-row" id="compound-row"></div>
+        <p id="compound-desc" class="compound-desc"></p>
+      </div>
+    </div>
+
+    <div class="sheet-foot">
+      <button class="menu-btn small back-btn" data-back="main" data-i18n="common.back">Назад</button>
+      <button id="btn-race-start" class="menu-btn primary" data-i18n="garage.engine">Завести двигатель</button>
+    </div>
+  </div>
+</section>
+
+<!-- ======= SETTINGS ======= -->
+<section id="screen-settings" class="overlay-screen hidden">
+  <div class="sheet narrow">
+    <div class="sheet-head"><h2 data-i18n="settings.title">Настройки</h2></div>
+    <div class="settings-list">
+
+      <div class="setting-row">
+        <span data-i18n="settings.language">Язык интерфейса и штурмана</span>
+        <div class="lang-switch inline">
+          <button class="lang-btn" data-lang="ru">RU</button>
+          <button class="lang-btn" data-lang="en">EN</button>
+          <button class="lang-btn" data-lang="de">DE</button>
+          <button class="lang-btn" data-lang="es">ES</button>
+          <button class="lang-btn" data-lang="fi">Suomi</button>
+        </div>
+      </div>
+
+      <h3 class="settings-section" data-i18n="settings.graphics">Графика</h3>
+      <div class="setting-row">
+        <span data-i18n="settings.qualityPreset">Пресет качества</span>
+        <div class="seg-row" id="quality-row">
+          <button class="seg-btn" data-quality="low" data-i18n="quality.low">Низкое</button>
+          <button class="seg-btn" data-quality="medium" data-i18n="quality.medium">Среднее</button>
+          <button class="seg-btn" data-quality="high" data-i18n="quality.high">Высокое</button>
+          <button class="seg-btn" data-quality="ultra" data-i18n="quality.ultra">Ультра</button>
+        </div>
+      </div>
+      <div class="setting-row col">
+        <label><span data-i18n="settings.resolution">Масштаб разрешения</span> <b id="set-resolution-val"></b></label>
+        <input id="set-resolution" type="range" min="50" max="100" value="100" />
+      </div>
+      <div class="setting-row col">
+        <label><span data-i18n="settings.fov">Базовый FOV камеры</span> <b id="set-fov-val"></b></label>
+        <input id="set-fov" type="range" min="55" max="95" value="64" />
+      </div>
+      <label class="setting-row check"><span data-i18n="settings.bloom">Свечение (Bloom)</span>
+        <input id="set-bloom" type="checkbox" checked /></label>
+      <label class="setting-row check"><span data-i18n="settings.shadows">Тени</span>
+        <input id="set-shadows" type="checkbox" checked /></label>
+      <div class="setting-row col">
+        <label><span data-i18n="settings.shake">Вибрация камеры</span> <b id="set-shake-val"></b></label>
+        <input id="set-shake-amount" type="range" min="0" max="100" value="100" />
+      </div>
+
+      <h3 class="settings-section" data-i18n="settings.audio">Звук</h3>
+      <div class="setting-row col">
+        <label><span data-i18n="settings.volumeMaster">Общая громкость</span> <b id="vol-master-val"></b></label>
+        <input id="vol-master" type="range" min="0" max="100" value="90" />
+      </div>
+      <div class="setting-row col">
+        <label><span data-i18n="settings.volumeEngine">Звук двигателя</span> <b id="vol-engine-val"></b></label>
+        <input id="vol-engine" type="range" min="0" max="100" value="90" />
+      </div>
+      <div class="setting-row col">
+        <label><span data-i18n="settings.volumeEffects">Эффекты</span> <b id="vol-effects-val"></b></label>
+        <input id="vol-effects" type="range" min="0" max="100" value="90" />
+      </div>
+      <div class="setting-row col">
+        <label><span data-i18n="settings.volumeVoice">Голос штурмана</span> <b id="vol-voice-val"></b></label>
+        <input id="vol-voice" type="range" min="0" max="100" value="90" />
+      </div>
+      <div class="setting-row col">
+        <label><span data-i18n="settings.volumeMusic">Музыка в меню</span> <b id="vol-music-val"></b></label>
+        <input id="vol-music" type="range" min="0" max="100" value="70" />
+      </div>
+      <label class="setting-row check"><span data-i18n="settings.musicOn">Музыка в главном меню</span>
+        <input id="set-music-on" type="checkbox" checked /></label>
+      <label class="setting-row check"><span data-i18n="settings.voiceOn">Голосовые подсказки штурмана</span>
+        <input id="set-voice-on" type="checkbox" checked /></label>
+      <div class="setting-row col">
+        <label><span data-i18n="settings.voiceRate">Скорость речи штурмана</span> <b id="set-voice-rate-val"></b></label>
+        <input id="set-voice-rate" type="range" min="70" max="160" value="118" />
+      </div>
+
+      <h3 class="settings-section" data-i18n="settings.gameplay">Геймплей</h3>
+      <div class="setting-row">
+        <span data-i18n="settings.camera">Камера по умолчанию</span>
+        <div class="seg-row" id="camera-default-row">
+          <button class="seg-btn" data-cam="0" data-i18n="hud.cameraChase">Преследования</button>
+          <button class="seg-btn" data-cam="1" data-i18n="hud.cameraHood">Капот</button>
+          <button class="seg-btn" data-cam="2" data-i18n="hud.cameraCockpit">Кокпит</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <span data-i18n="settings.units">Единицы скорости</span>
+        <div class="seg-row" id="units-row">
+          <button class="seg-btn" data-units="kmh" data-i18n="units.kmh">км/ч</button>
+          <button class="seg-btn" data-units="mph" data-i18n="units.mph">миль/ч</button>
+        </div>
+      </div>
+      <div class="setting-row col">
+        <label><span data-i18n="settings.steeringSens">Чувствительность руля</span> <b id="set-steering-sens-val"></b></label>
+        <input id="set-steering-sens" type="range" min="50" max="150" value="100" />
+      </div>
+      <label class="setting-row check"><span data-i18n="settings.showNotes">Визуальные подсказки штурмана</span>
+        <input id="set-show-notes" type="checkbox" checked /></label>
+      <div class="setting-row">
+        <span data-i18n="settings.weather">Погода (переопределение)</span>
+        <div class="seg-row" id="weather-row">
+          <button class="seg-btn" data-weather="auto" data-i18n="weather.auto">Автоматически</button>
+          <button class="seg-btn" data-weather="clear" data-i18n="weather.clear">Ясно</button>
+          <button class="seg-btn" data-weather="rain" data-i18n="weather.rain">Дождь</button>
+          <button class="seg-btn" data-weather="snow" data-i18n="weather.snow">Снегопад</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <button id="btn-reset-defaults" class="menu-btn small danger" data-i18n="settings.resetDefaults">Сбросить настройки</button>
+        <span id="settings-saved-msg" class="saved-msg" data-i18n="settings.saved">Настройки сохранены</span>
+      </div>
+    </div>
+    <div class="sheet-foot">
+      <button class="menu-btn small back-btn" data-back="main" data-i18n="common.back">Назад</button>
+    </div>
+  </div>
+</section>
+
+<!-- ======= HELP ======= -->
+<section id="screen-help" class="overlay-screen hidden">
+  <div class="sheet narrow">
+    <div class="sheet-head"><h2 data-i18n="help.title">Управление</h2>
+      <p class="sheet-hint" data-i18n="help.intro">Газуйте…</p></div>
+    <div class="controls-table">
+      <div class="ctrl-row"><span><kbd>W</kbd><kbd>↑</kbd></span><span data-i18n="ctrl.throttle">Газ</span></div>
+      <div class="ctrl-row"><span><kbd>S</kbd><kbd>↓</kbd></span><span data-i18n="ctrl.brake">Тормоз</span></div>
+      <div class="ctrl-row"><span><kbd>A</kbd><kbd>D</kbd> <kbd>←</kbd><kbd>→</kbd></span><span data-i18n="ctrl.steer">Руль</span></div>
+      <div class="ctrl-row"><span><kbd>Space</kbd></span><span data-i18n="ctrl.handbrake">Ручной тормоз</span></div>
+      <div class="ctrl-row"><span><kbd>C</kbd></span><span data-i18n="ctrl.camera">Смена камеры</span></div>
+      <div class="ctrl-row"><span><kbd>E</kbd> / <kbd>Q</kbd></span><span data-i18n="ctrl.shiftUp">Передача вверх</span></div>
+      <div class="ctrl-row"><span><kbd>R</kbd></span><span data-i18n="ctrl.reset">Вернуть машину на трассу</span></div>
+      <div class="ctrl-row"><span><kbd>L</kbd></span><span data-i18n="ctrl.lights">Фары</span></div>
+      <div class="ctrl-row"><span><kbd>M</kbd></span><span data-i18n="ctrl.mute">Звук</span></div>
+      <div class="ctrl-row"><span><kbd>Esc</kbd> / <kbd>P</kbd></span><span data-i18n="ctrl.pause">Пауза</span></div>
+    </div>
+    <div class="sheet-foot">
+      <button class="menu-btn small back-btn" data-back="main" data-i18n="common.back">Назад</button>
+    </div>
+  </div>
+</section>
+
+<!-- ======= HUD ======= -->
+<div id="hud" class="hidden">
+  <div class="hud-tl">
+    <div class="hud-time-label" data-i18n="hud.time">Время</div>
+    <div id="hud-time" class="hud-time">0:00.000</div>
+    <div id="hud-split" class="hud-split"></div>
+    <div id="hud-best" class="hud-best"></div>
+  </div>
+
+  <div id="note-card" class="hidden">
+    <div class="note-head"><span class="note-dot"></span><span data-i18n="note.onAir">Штурман</span></div>
+    <div class="note-body"><span id="note-icon"></span><span id="note-text"></span></div>
+  </div>
+
+  <div class="hud-tr">
+    <canvas id="minimap" width="190" height="128"></canvas>
+    <div class="hud-chip"><span data-i18n="hud.surface">Покрытие</span>: <b id="hud-surface">—</b></div>
+    <div class="hud-chip"><span data-i18n="hud.cameraLabel" id="hud-camera-label">Камера</span>: <b id="hud-camera">—</b></div>
+  </div>
+
+  <div class="hud-bl">
+    <div class="input-row"><span class="input-name thr" data-i18n="ctrl.throttle">Газ</span><div class="input-bar"><div id="bar-throttle"></div></div></div>
+    <div class="input-row"><span class="input-name brk" data-i18n="ctrl.brake">Тормоз</span><div class="input-bar"><div id="bar-brake"></div></div></div>
+    <div class="input-row"><span class="input-name hb" data-i18n="ctrl.handbrake">Ручник</span><div class="input-bar"><div id="bar-hand"></div></div></div>
+    <div class="input-row boost-row"><span class="input-name bst">TURBO</span><div class="input-bar"><div id="bar-boost"></div></div></div>
+    <div id="hud-gearbox-mode" class="gearbox-mode"></div>
+  </div>
+
+  <div class="hud-bc">
+    <div id="shift-lights">
+      <span class="sl"></span><span class="sl"></span><span class="sl"></span><span class="sl"></span><span class="sl"></span>
+    </div>
+    <div class="cluster">
+      <svg id="tach-svg" viewBox="0 0 200 200" width="168" height="168">
+        <circle cx="100" cy="100" r="96" class="tach-face" />
+        <circle cx="100" cy="100" r="78" class="tach-ring" />
+        <g id="tach-ticks"></g>
+        <line id="tach-needle" x1="100" y1="100" x2="100" y2="30" />
+        <circle cx="100" cy="100" r="9" class="tach-hub" />
+        <text id="tach-rpm" x="100" y="150" text-anchor="middle">0</text>
+      </svg>
+      <div class="digital">
+        <div class="gear-box"><span id="hud-gear">1</span></div>
+        <div class="speed-box"><span id="hud-speed">0</span><small id="hud-speed-unit">км/ч</small></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="hud-br">
+    <div id="hud-stage-name" class="hud-stage-name"></div>
+    <div class="progress-wrap">
+      <div class="progress-labels"><span data-i18n="hud.progress">Дистанция</span><span id="hud-progress-pct">0%</span></div>
+      <div class="progress-bar"><div id="progress-fill"></div><div class="split-tick" style="left:25%"></div><div class="split-tick" style="left:50%"></div><div class="split-tick" style="left:75%"></div></div>
+      <div id="hud-dist-left" class="dist-left"></div>
+    </div>
+  </div>
+
+  <div id="center-flash" class="hidden"></div>
+  <div id="countdown" class="hidden"></div>
+
+  <div id="touch-controls" class="hidden">
+    <div class="touch-left">
+      <button class="touch-btn" data-touch="left">◀</button>
+      <button class="touch-btn" data-touch="right">▶</button>
+    </div>
+    <div class="touch-right">
+      <button class="touch-btn hand" data-touch="hand" data-i18n="touch.hand">РУЧНИК</button>
+      <button class="touch-btn brake" data-touch="brake" data-i18n="touch.brake">ТОРМОЗ</button>
+      <button class="touch-btn gas" data-touch="gas" data-i18n="touch.gas">ГАЗ</button>
+    </div>
+  </div>
+</div>
+
+<!-- ======= PAUSE ======= -->
+<section id="pause-screen" class="overlay-screen dim hidden">
+  <div class="menu-panel small-panel">
+    <h2 class="pause-title" data-i18n="pause.title">Пауза</h2>
+    <p id="pause-info" class="pause-info"></p>
+    <nav class="main-menu">
+      <button id="btn-resume" class="menu-btn primary" data-i18n="pause.resume">Продолжить</button>
+      <button id="btn-restart-stage" class="menu-btn" data-i18n="pause.restart">Начать этап заново</button>
+      <button id="btn-quit-menu" class="menu-btn" data-i18n="pause.quit">Выйти в меню</button>
+    </nav>
+  </div>
+</section>
+
+<!-- ======= FINISH ======= -->
+<section id="finish-screen" class="overlay-screen dim hidden">
+  <div class="menu-panel finish-panel">
+    <h2 class="finish-title" data-i18n="finish.title">Финиш этапа!</h2>
+    <div id="finish-record" class="record-badge hidden" data-i18n="finish.newRecord">Новый рекорд трассы!</div>
+    <p id="finish-where" class="pause-info"></p>
+    <div class="finish-total">
+      <span data-i18n="finish.total">Итоговое время</span>
+      <b id="finish-total">0:00.000</b>
+      <span class="finish-best-line"><span data-i18n="finish.best">Лучшее время</span>: <b id="finish-best">—</b></span>
+    </div>
+    <div id="finish-splits" class="finish-splits"></div>
+    <nav class="main-menu row-menu">
+      <button id="btn-again" class="menu-btn primary" data-i18n="finish.again">Ещё раз</button>
+      <button id="btn-finish-menu" class="menu-btn" data-i18n="finish.menu">В главное меню</button>
+    </nav>
+  </div>
+</section>
+
+<div id="toast" class="hidden"></div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
