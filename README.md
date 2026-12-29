@@ -139,3 +139,29 @@ Push to GitHub → **Settings → Pages** → **Deploy from a branch** → `main
 ## Architecture
 
 See the tree above: `src/main.js` (renderer/game loop/cameras), `src/core` (assets/input), `src/cars` (definitions + procedural models), `src/tracks` (spline math, heightfield, pace-note generation, scenery builders), `src/physics/VehiclePhysics.js` (Cannon-es chassis, raycast suspension, drivetrain & tyre model at a fixed 120 Hz), `src/effects` (spray/rain particles, skidmarks), `src/audio` (synth engine + co-driver voice), `src/ui` (menus/garage/HUD), `src/i18n` (RU/EN strings). Track height is one analytic function shared by the mesh and the physics, so the car always drives exactly on the visible road — jumps included.
+
+## Сборка Windows .exe (свой HTML-to-EXE конвертер)
+
+Конвертер `tools/html-to-exe.mjs` собирает игру (`index.html` + `src/`) в один портативный `RALLYGON.exe`: внутри exe поднимается локальный сервер на `127.0.0.1` (поэтому ES-модули работают без `file://` и без Python), Three.js/Cannon-es встраиваются локально — интернет не нужен.
+
+```bash
+npm install
+npm run dist:win        # -> dist-exe/RALLYGON.exe (двойной клик — и игра)
+npm run dist:win:nsis   # вариант: установщик вместо портативного exe
+npm run dist:stage      # только подготовить офлайн-сборку в build-app/
+```
+
+Тот же exe собирается в GitHub Actions на Windows-раннере: вкладка **Actions → Build RALLYGON exe → Run workflow**, файл забирается из артефакта запуска.
+
+## Building the Windows .exe (built-in HTML-to-EXE converter)
+
+`tools/html-to-exe.mjs` packs the game (`index.html` + `src/`) into a single portable `RALLYGON.exe`: the exe starts a local `127.0.0.1` server internally (so ES modules work without `file://` and without Python), and Three.js/Cannon-es are bundled locally — no internet needed.
+
+```bash
+npm install
+npm run dist:win        # -> dist-exe/RALLYGON.exe (double-click to play)
+npm run dist:win:nsis   # alternative: installer instead of portable exe
+npm run dist:stage      # only prepare the offline build in build-app/
+```
+
+The same exe is built by GitHub Actions on a Windows runner: **Actions → Build RALLYGON exe → Run workflow**, download it from the run's artifact.

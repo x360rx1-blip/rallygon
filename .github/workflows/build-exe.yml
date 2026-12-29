@@ -1,0 +1,30 @@
+name: Build RALLYGON exe
+
+# Manual build: run from the Actions tab ("Build RALLYGON exe" -> Run workflow).
+# Produces dist-exe/RALLYGON.exe (portable, double-click to play) as an artifact.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-win:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build portable exe (HTML to EXE)
+        run: npm run dist:win
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RALLYGON-exe
+          path: dist-exe/*.exe
+          if-no-files-found: error
