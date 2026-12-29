@@ -36,31 +36,60 @@ export function smoothstep(a, b, x) {
 
 export function lerp(a, b, t) { return a + (b - a) * t; }
 
-const SEV_RU = ['', 'один', 'два', 'три', 'четыре', 'пять', 'шесть'];
+const SEV_WORDS = {
+  ru: ['', 'один', 'два', 'три', 'четыре', 'пять', 'шесть'],
+  en: ['', 'one', 'two', 'three', 'four', 'five', 'six'],
+  de: ['', 'eins', 'zwei', 'drei', 'vier', 'fünf', 'sechs'],
+  es: ['', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis'],
+  fi: ['', 'yksi', 'kaksi', 'kolme', 'neljä', 'viisi', 'kuusi'],
+};
+const SIDE_WORDS = {
+  ru: { L: 'Левый', R: 'Правый' },
+  en: { L: 'Left', R: 'Right' },
+  de: { L: 'Links', R: 'Rechts' },
+  es: { L: 'Izquierda', R: 'Derecha' },
+  fi: { L: 'Vasen', R: 'Oikea' },
+};
+const SIDE_LOWER = {
+  en: { L: 'left', R: 'right' },
+  de: { L: 'links', R: 'rechts' },
+  es: { L: 'izquierda', R: 'derecha' },
+};
 
 function buildCornerText(side, severity, isHairpin, dontCut, tightens, caution) {
-  const sideEn = side === 'L' ? 'left' : 'right';
-  const sideRu = side === 'L' ? 'Левый' : 'Правый';
-  let en, ru;
-  if (isHairpin) {
-    en = `Hairpin ${sideEn}!`;
-    ru = `${sideRu} шпилька!`;
-  } else {
-    en = `${severity} ${sideEn}`;
-    ru = `${sideRu} ${SEV_RU[severity]}`;
+  const out = {};
+  for (const lang of Object.keys(SEV_WORDS)) {
+    let txt;
+    if (isHairpin) {
+      txt = {
+        ru: `${SIDE_WORDS.ru[side]} шпилька`,
+        en: `Hairpin ${SIDE_LOWER.en[side]}`,
+        de: `Haarnadel ${SIDE_LOWER.de[side]}`,
+        es: `Horquilla ${SIDE_LOWER.es[side]}`,
+        fi: `${SIDE_WORDS.fi[side]} neulanen`,
+      }[lang];
+    } else if (lang === 'en') {
+      txt = `${severity} ${SIDE_LOWER.en[side]}`;
+    } else {
+      txt = `${SIDE_WORDS[lang][side]} ${SEV_WORDS[lang][severity]}`;
+    }
+    if (tightens) txt += { ru: ', после уже', en: ', tightens', de: ', wird enger', es: ', se cierra', fi: ', kiristyy' }[lang];
+    if (dontCut) txt += { ru: ', не резать', en: ", don't cut", de: ', nicht schneiden', es: ', no cortes', fi: ', älä oikaise' }[lang];
+    if (caution) txt = { ru: `Осторожно! ${txt}`, en: `Caution! ${txt}`, de: `Achtung! ${txt}`, es: `¡Cuidado! ${txt}`, fi: `Varoitus! ${txt}` }[lang];
+    if (!txt.endsWith('!')) txt += '!';
+    out[lang] = txt;
   }
-  if (tightens) { en += ', tightens!'; ru += ', после уже!'; }
-  if (dontCut) { en += ", don't cut!"; ru += ', не резать!'; }
-  if (caution) { en = `Caution! ${en}`; ru = `Осторожно! ${ru}`; }
-  if (!en.endsWith('!')) en += '!';
-  if (!ru.endsWith('!')) ru += '!';
-  return { en, ru };
+  return out;
 }
 
 function buildCrestText(isJump) {
-  return isJump
-    ? { en: 'Jump over crest!', ru: 'Трамплин! Прыжок!' }
-    : { en: 'Over crest!', ru: 'Вершина!' };
+  return {
+    ru: isJump ? 'Трамплин! Прыжок!' : 'Вершина!',
+    en: isJump ? 'Jump over crest!' : 'Over crest!',
+    de: isJump ? 'Sprung! Kuppe!' : 'Kuppe!',
+    es: isJump ? '¡Salto sobre la rasante!' : '¡Rasante!',
+    fi: isJump ? 'Hyppy! Nyppy!' : 'Nyppy!',
+  };
 }
 
 export class TrackData {
@@ -362,13 +391,15 @@ export class TrackData {
       const near = merged.find((n) => Math.abs(n.s - c.s) < 45 || Math.abs(n.peakS - c.s) < 45);
       if (near) {
         near.jump = c.isJump;
-        const prefix = c.isJump
-          ? { en: 'Jump! ', ru: 'Трамплин! ' }
-          : { en: 'Crest! ', ru: 'Вершина! ' };
-        near.text = {
-          en: prefix.en + near.text.en.charAt(0).toLowerCase() + near.text.en.slice(1),
-          ru: prefix.ru + near.text.ru.charAt(0).toLowerCase() + near.text.ru.slice(1),
-        };
+        const prefixes = c.isJump
+          ? { en: 'Jump! ', ru: 'Трамплин! ', de: 'Sprung! ', es: '¡Salto! ', fi: 'Hyppy! ' }
+          : { en: 'Crest! ', ru: 'Вершина! ', de: 'Kuppe! ', es: '¡Rasante! ', fi: 'Nyppy! ' };
+        const merged = {};
+        for (const lang of Object.keys(prefixes)) {
+          const orig = near.text[lang] || near.text.en;
+          merged[lang] = prefixes[lang] + orig.charAt(0).toLowerCase() + orig.slice(1);
+        }
+        near.text = merged;
       } else {
         merged.push({
           s: c.s - 18, peakS: c.s, kind: c.isJump ? 'jump' : 'crest',

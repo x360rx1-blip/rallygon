@@ -3,7 +3,7 @@
 export const STAGES = [
   {
     id: 'finland',
-    name: { ru: 'Финляндия — лесной гравий', en: 'Finland — Forest Gravel' },
+    name: { ru: 'Финляндия — лесной гравий', en: 'Finland — Forest Gravel', de: 'Finnland — Wald-Schotter', es: 'Finlandia — Grava forestal', fi: 'Suomi — Metsäsora' },
     surface: 'gravel',
     surfaceLabelKey: 'surface.gravel',
     muRoad: 0.88,
@@ -14,8 +14,11 @@ export const STAGES = [
     description: {
       ru: 'Скоростная грунтовая дорога сквозь сосновый лес: слепые вершины, огромные трамплины и среднегодовая скорость под 140. Держите штурмана в голове и не отпускайте газ на гребнях.',
       en: 'A high-speed dirt road through pine forest: blind crests, massive jumps and average speeds near 140 km/h. Keep the pace notes in your head and stay flat over the crests.',
+      de: 'Schnelle Schotterpiste durch den Pinienwald: blinde Kuppen, riesige Sprünge und Durchschnitte nahe 140. Halten Sie die Ansagen im Kopf und bleiben Sie über den Kuppen auf dem Gas.',
+      es: 'Pista de tierra rapidísima entre pinos: rasantes ciegas, saltos enormes y medias cercanas a 140. Mantén las notas en la cabeza y no sueltes el gas sobre las rasantes.',
+      fi: 'Nopea soratie mäntymetsän halki: sokeat nykyt, valtavat hypyt ja keskinopeudet 140:ssä. Pidä nuotit päässäsi äläkä päästä kaasua nyppyjen yli.',
     },
-    features: { ru: 'Трамплины · слепые гребни · солнечные лучи', en: 'Jumps · blind crests · sun shafts' },
+    features: { ru: 'Трамплины · слепые гребни · солнечные лучи', en: 'Jumps · blind crests · sun shafts', de: 'Sprünge · blinde Kuppen · Sonnenstrahlen', es: 'Saltos · rasantes ciegas · rayos de sol', fi: 'Hypyt · sokeat nykyt · auringonsäteet' },
     controlPoints: [
       [0, 420, 14], [25, 300, 19], [-15, 185, 15], [35, 60, 24], [80, -70, 20],
       [45, -195, 29], [72, -248, 34], [108, -305, 24], [70, -440, 34], [150, -555, 28],
@@ -32,7 +35,7 @@ export const STAGES = [
     },
     terrain: { amp: 7, freq: 0.012, mountainAmp: 26, seed: 1337 },
     vegetation: { type: 'pine', count: 1100, bushCount: 260 },
-    features3d: { guardrail: false, markerPosts: true, hayBales: true, sunShafts: true, rain: 0, buildings: false },
+    features3d: { guardrail: false, markerPosts: true, hayBales: true, sunShafts: true, rain: 0, snow: 0, buildings: false },
     iceRanges: [],
     puddleRanges: [],
     headlightsDefault: false,
@@ -40,7 +43,7 @@ export const STAGES = [
   },
   {
     id: 'monte',
-    name: { ru: 'Монте-Карло — альпийский асфальт и лёд', en: 'Monte Carlo — Alpine Tarmac & Ice' },
+    name: { ru: 'Монте-Карло — альпийский асфальт и лёд', en: 'Monte Carlo — Alpine Tarmac & Ice', de: 'Monte Carlo — Alpen-Asphalt & Eis', es: 'Montecarlo — Asfalto alpino y hielo', fi: 'Monte Carlo — Alppiasfaltti ja jää' },
     surface: 'tarmac',
     surfaceLabelKey: 'surface.tarmac',
     muRoad: 1.04,
@@ -51,8 +54,11 @@ export const STAGES = [
     description: {
       ru: 'Узкие серпантины над пропастью на закате: шпильки, отбойники и коварные ледяные участки в тени скал. Один неверный вход — и машина летит к морю. Церковитесь ближе к центру на льду.',
       en: 'Narrow switchbacks above a cliff at dusk: hairpins, guardrails and treacherous ice patches in the shade of the rocks. One wrong entry and the car goes swimming. Keep to the centre on the ice.',
+      de: 'Enge Serpentinen über dem Abgrund in der Dämmerung: Haarnadelkurven, Leitplanken und tückische Eisstellen im Felsenschatten. Ein falscher Einlenkpunkt — und das Auto schwimmt. Auf Eis mittig fahren.',
+      es: 'Horquillas estrechas sobre el precipicio al anochecer: curvas cerradas, guardarraíles y hielo traicionero a la sombra de las rocas. Una entrada equivocada y el coche se baña. Por el centro sobre el hielo.',
+      fi: 'Kapeat serpentiinit kuilun yllä hämärässä: neulaset, kaiteet ja petolliset jäälaikut kallion varjossa. Yksi väärä sisääntulo — ja auto uimaan. Pysy jäällä keskellä tietä.',
     },
-    features: { ru: 'Серпантины · отбойники · лёд · сумерки', en: 'Switchbacks · guardrails · ice · dusk' },
+    features: { ru: 'Серпантины · отбойники · лёд · сумерки', en: 'Switchbacks · guardrails · ice · dusk', de: 'Serpentinen · Leitplanken · Eis · Dämmerung', es: 'Curvas · guardarraíles · hielo · anochecer', fi: 'Serpentiinit · kaiteet · jää · hämärä' },
     controlPoints: [
       [0, 520, 8], [-70, 430, 20], [60, 350, 36], [-90, 275, 54], [40, 205, 72],
       [-120, 140, 92], [-30, 75, 108], [110, 40, 124], [30, -30, 142], [-140, -70, 158],
@@ -68,7 +74,7 @@ export const STAGES = [
     },
     terrain: { amp: 16, freq: 0.010, mountainAmp: 120, seed: 4242 },
     vegetation: { type: 'alpine', count: 750, bushCount: 180 },
-    features3d: { guardrail: true, markerPosts: true, hayBales: false, sunShafts: false, rain: 0, buildings: true },
+    features3d: { guardrail: true, markerPosts: true, hayBales: false, sunShafts: false, rain: 0, snow: 0.7, buildings: true },
     iceRanges: [ { s0: 0.16, s1: 0.23 }, { s0: 0.44, s1: 0.52 }, { s0: 0.76, s1: 0.83 } ],
     puddleRanges: [],
     headlightsDefault: true,
@@ -76,7 +82,7 @@ export const STAGES = [
   },
   {
     id: 'wales',
-    name: { ru: 'Уэльс — грязный дождь', en: 'Wales — Muddy Rain Stage' },
+    name: { ru: 'Уэльс — грязный дождь', en: 'Wales — Muddy Rain Stage', de: 'Wales — Matsch im Regen', es: 'Gales — Barro bajo la lluvia', fi: 'Wales — Mutainen sadetie' },
     surface: 'mud',
     surfaceLabelKey: 'surface.mud',
     muRoad: 0.60,
@@ -87,8 +93,11 @@ export const STAGES = [
     description: {
       ru: 'Низкие тучи, ливень и скользкая глинистая грязь с глубокими лужами. Машина плавает на влажном покрытии, а дворники едва успевают за дождём. Здесь выигрывают те, кто едет аккуратно и слушает штурмана.',
       en: 'Low cloud, pouring rain and slippery clay mud with deep puddles. The car aquaplanes on the wet surface and the wipers barely keep up. Here, the smooth drivers win — listen to your co-driver.',
+      de: 'Tiefe Wolken, strömender Regen und rutschiger Tonmatsch mit tiefen Pfützen. Das Auto schwimmt auf nasser Oberfläche, die Scheibenwischer kommen kaum hinterher. Hier gewinnen die Sauberen — Beifahrer zuhören!',
+      es: 'Nubes bajas, lluvia torrencial y barro arcilloso resbaladizo con charcos profundos. El coche planea sobre la superficie mojada y los limpiaparabrisas apenas dan abasto. Aquí ganan los pilotos suaves: escucha al copiloto.',
+      fi: 'Matalat pilvet, kaatosade ja liukas savinen muta syvissä lätäköissä. Auto vesiliitää märällä pinnalla, eivätkä pyyhkijät pysy perässä. Täällä voittavat tasaiset kuskit — kuuntele kartanlukijaa.',
     },
-    features: { ru: 'Ливень · лужи · туман · грязь', en: 'Rain · puddles · fog · mud' },
+    features: { ru: 'Ливень · лужи · туман · грязь', en: 'Rain · puddles · fog · mud', de: 'Regen · Pfützen · Nebel · Schlamm', es: 'Lluvia · charcos · niebla · barro', fi: 'Sade · lätäköt · sumu · muta' },
     controlPoints: [
       [0, 420, 10], [60, 310, 16], [-40, 205, 12], [70, 95, 22], [150, 10, 16],
       [70, -95, 26], [-30, -185, 18], [-120, -275, 28], [-40, -380, 20], [60, -470, 30],
@@ -105,7 +114,7 @@ export const STAGES = [
     terrain: { amp: 9, freq: 0.011, mountainAmp: 40, seed: 777,
     },
     vegetation: { type: 'wet', count: 850, bushCount: 420 },
-    features3d: { guardrail: false, markerPosts: true, hayBales: true, sunShafts: false, rain: 1, buildings: false },
+    features3d: { guardrail: false, markerPosts: true, hayBales: true, sunShafts: false, rain: 1, snow: 0, buildings: false },
     iceRanges: [],
     puddleRanges: [
       { s0: 0.08, s1: 0.12 }, { s0: 0.22, s1: 0.27 }, { s0: 0.38, s1: 0.43 },

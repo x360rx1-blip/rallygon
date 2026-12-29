@@ -1,6 +1,8 @@
 // RALLYGON co-driver (штурман): distance-triggered pace notes with Web Speech voice callouts.
 import { speechLocale } from '../i18n/translations.js';
 
+const hasSpeech = () => typeof window !== 'undefined' && 'speechSynthesis' in window;
+
 export class Codriver {
   constructor(notes, onNote) {
     this.notes = notes || [];
@@ -8,14 +10,15 @@ export class Codriver {
     this.lang = 'ru';
     this.voiceEnabled = true;
     this.volume = 0.9;
+    this.rate = 1.18;
     this.pointer = 0;
     this._voice = null;
     this.lastNote = null;
     this.lastNoteAt = -10;
-    if ('speechSynthesis' in window) {
+    if (hasSpeech()) {
       const pickVoice = () => {
         const voices = window.speechSynthesis.getVoices();
-        const prefix = this.lang === 'ru' ? 'ru' : 'en';
+        const prefix = (this.lang || 'en').slice(0, 2);
         this._voice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith(prefix)) || null;
       };
       pickVoice();
@@ -25,10 +28,10 @@ export class Codriver {
 
   setLanguage(lang) {
     this.lang = lang;
-    if ('speechSynthesis' in window) {
+    if (hasSpeech()) {
       window.speechSynthesis.cancel();
       const voices = window.speechSynthesis.getVoices();
-      const prefix = lang === 'ru' ? 'ru' : 'en';
+      const prefix = (lang || 'en').slice(0, 2);
       this._voice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith(prefix)) || null;
     }
   }
@@ -40,14 +43,14 @@ export class Codriver {
   }
 
   speak(text) {
-    if (!this.voiceEnabled || !('speechSynthesis' in window)) return;
+    if (!this.voiceEnabled || !hasSpeech()) return;
     const synth = window.speechSynthesis;
     // a fresh urgent callout replaces any stale one, like a real co-driver talking over
     synth.cancel();
     const u = new SpeechSynthesisUtterance(text);
     u.lang = speechLocale(this.lang);
     if (this._voice) u.voice = this._voice;
-    u.rate = 1.18;      // fast-paced rally navigator cadence
+    u.rate = Math.min(1.8, Math.max(0.6, this.rate || 1.18)); // rally navigator cadence
     u.pitch = 0.92;
     u.volume = Math.min(1, Math.max(0, this.volume));
     synth.speak(u);

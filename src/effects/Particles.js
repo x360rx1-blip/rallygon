@@ -168,3 +168,73 @@ export class RainSystem {
     this.points.material.dispose();
   }
 }
+
+/** Gentle snowfall volume around the camera (Monte Carlo heights / forced snow weather). */
+export class SnowSystem {
+  constructor(scene, count = 1300) {
+    this.count = count;
+    this.positions = new Float32Array(count * 3);
+    this.vel = new Float32Array(count);       // fall speed per flake
+    this.phase = new Float32Array(count);     // sway phase
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(this.positions, 3));
+    const mat = new THREE.PointsMaterial({
+      color: 0xffffff, size: 0.32, transparent: true, opacity: 0.85,
+      depthWrite: false, sizeAttenuation: true,
+    });
+    this.points = new THREE.Points(geo, mat);
+    this.points.frustumCulled = false;
+    this.points.renderOrder = 6;
+    this.box = 52;
+    this.height = 30;
+    for (let i = 0; i < count; i++) {
+      this._reset(i, Math.random() * this.height);
+      this.vel[i] = 1.1 + Math.random() * 1.3;
+      this.phase[i] = Math.random() * Math.PI * 2;
+    }
+    scene.add(this.points);
+    this.enabled = true;
+    this.intensity = 1;
+  }
+
+  _reset(i, y) {
+    const i3 = i * 3;
+    this.positions[i3] = (Math.random() - 0.5) * this.box;
+    this.positions[i3 + 1] = y;
+    this.positions[i3 + 2] = (Math.random() - 0.5) * this.box;
+  }
+
+  setEnabled(on, intensity = 1) {
+    this.enabled = on;
+    this.intensity = intensity;
+    this.points.visible = on;
+    // thin the visible fall by parking extra flakes far underground
+    const keep = Math.floor(this.count * (on ? intensity : 0));
+    this.keep = keep;
+  }
+
+  update(dt, focusPos, tNow) {
+    if (!this.enabled) return;
+    const keep = this.keep ?? this.count;
+    for (let i = 0; i < this.count; i++) {
+      const i3 = i * 3;
+      if (i >= keep) { this.positions[i3 + 1] = -999; continue; }
+      this.positions[i3 + 1] -= this.vel[i] * dt;
+      this.positions[i3] += Math.sin(tNow * 0.9 + this.phase[i]) * dt * 0.9 + dt * 0.6;
+      this.positions[i3 + 2] += Math.cos(tNow * 0.7 + this.phase[i]) * dt * 0.7;
+      if (this.positions[i3 + 1] < 0) {
+        this.positions[i3 + 1] = this.height;
+        this.positions[i3] = (Math.random() - 0.5) * this.box;
+        this.positions[i3 + 2] = (Math.random() - 0.5) * this.box;
+      }
+    }
+    this.points.geometry.attributes.position.needsUpdate = true;
+    this.points.position.set(focusPos.x, focusPos.y, focusPos.z);
+  }
+
+  dispose(scene) {
+    scene.remove(this.points);
+    this.points.geometry.dispose();
+    this.points.material.dispose();
+  }
+}

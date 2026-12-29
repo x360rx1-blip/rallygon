@@ -5,7 +5,11 @@
 export class AudioEngine {
   constructor() {
     this.ctx = null;
-    this.volumes = { master: 0.9, engine: 0.9, effects: 0.9 };
+    this.volumes = { master: 0.9, engine: 0.9, effects: 0.9, music: 0.7 };
+    this.musicOn = false;
+    this._musicTimer = null;
+    this._musicSources = [];
+    this._musicStep = 0;
     this.muted = false;
     this.nodes = null;
     this._pingTimer = 0;
@@ -81,24 +85,31 @@ export class AudioEngine {
     const rainSrc = mkLoop();
     rainSrc.connect(rainFilter); rainFilter.connect(rainGain); rainGain.connect(effectsGain);
 
+    // menu music bus (generative pads, see startMenuMusic)
+    const musicBus = ctx.createGain();
+    musicBus.gain.value = 0;
+    musicBus.connect(master);
+
     for (const src of [osc1, osc2, osc3, exhaustSrc, turboOsc, screechSrc, windSrc, rainSrc]) src.start();
 
     this.nodes = {
       master, engineGain, engineFilter, osc1, osc2, osc3,
       exhaustFilter, exhaustGain, effectsGain, turboOsc, turboGain,
-      screechGain, windGain, rainGain, noiseBuf,
+      screechGain, windGain, rainGain, noiseBuf, musicBus,
     };
   }
 
-  setVolumes({ master, engine, effects }) {
+  setVolumes({ master, engine, effects, music }) {
     if (master !== undefined) this.volumes.master = master;
     if (engine !== undefined) this.volumes.engine = engine;
     if (effects !== undefined) this.volumes.effects = effects;
+    if (music !== undefined) this.volumes.music = music;
     if (!this.nodes) return;
     const t = this.ctx.currentTime;
     this.nodes.master.gain.setTargetAtTime(this.muted ? 0 : this.volumes.master, t, 0.05);
     this.nodes.engineGain.gain.setTargetAtTime(this.volumes.engine * 0.9, t, 0.05);
     this.nodes.effectsGain.gain.setTargetAtTime(this.volumes.effects, t, 0.05);
+    if (this.musicOn) this.nodes.musicBus.gain.setTargetAtTime(this.volumes.music * 0.5, t, 0.08);
   }
 
   setMuted(m) {
@@ -173,6 +184,78 @@ export class AudioEngine {
     g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
     osc.connect(g); g.connect(this.nodes.effectsGain);
     osc.start(t0); osc.stop(t0 + dur + 0.02);
+  }
+
+
+  /** Generative menu music: slow Am–F–C–G pads with sparse pentatonic plucks. */
+  startMenuMusic() {
+    if (!this.ctx || !this.nodes) { this.musicOn = true; return; }
+    if (this.musicOn && this._musicTimer) return;
+    this.musicOn = true;
+    const t = this.ctx.currentTime;
+    this.nodes.musicBus.gain.cancelScheduledValues(t);
+    this.nodes.musicBus.gain.setTargetAtTime(this.muted ? 0 : this.volumes.music * 0.5, t, 0.6);
+    const chords = [
+      [110.0, 164.8, 220.0, 261.6],   // Am
+      [87.3, 130.8, 174.6, 220.0],    // F
+      [130.8, 196.0, 261.6, 329.6],   // C
+      [98.0, 146.8, 196.0, 246.9],    // G
+    ];
+    const scale = [220, 261.6, 329.6, 392.0, 440, 523.3, 659.3];
+    const playChord = () => {
+      if (!this.musicOn) return;
+      const ctx = this.ctx, bus = this.nodes.musicBus;
+      const t0 = ctx.currentTime + 0.05;
+      const chord = chords[this._musicStep % chords.length];
+      this._musicStep++;
+      for (const freq of chord) {
+        for (const det of [-4, 3]) {
+          const o = ctx.createOscillator();
+          o.type = 'triangle';
+          o.frequency.value = freq;
+          o.detune.value = det;
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0, t0);
+          g.gain.linearRampToValueAtTime(0.055, t0 + 1.4);
+          g.gain.setValueAtTime(0.055, t0 + 3.4);
+          g.gain.linearRampToValueAtTime(0, t0 + 5.2);
+          const f = ctx.createBiquadFilter();
+          f.type = 'lowpass'; f.frequency.value = 900;
+          o.connect(f); f.connect(g); g.connect(bus);
+          o.start(t0); o.stop(t0 + 5.4);
+          this._musicSources.push(o);
+        }
+      }
+      // sparse melody plucks
+      const plucks = 1 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < plucks; i++) {
+        const o = ctx.createOscillator();
+        o.type = 'sine';
+        o.frequency.value = scale[Math.floor(Math.random() * scale.length)];
+        const g = ctx.createGain();
+        const pt = t0 + 0.4 + Math.random() * 3.4;
+        g.gain.setValueAtTime(0, pt);
+        g.gain.linearRampToValueAtTime(0.05, pt + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.001, pt + 1.1);
+        o.connect(g); g.connect(bus);
+        o.start(pt); o.stop(pt + 1.3);
+        this._musicSources.push(o);
+      }
+      if (this._musicSources.length > 80) this._musicSources.splice(0, 40);
+      this._musicTimer = setTimeout(playChord, 4300);
+    };
+    playChord();
+  }
+
+  stopMenuMusic() {
+    this.musicOn = false;
+    if (this._musicTimer) { clearTimeout(this._musicTimer); this._musicTimer = null; }
+    if (this.nodes && this.ctx) {
+      const t = this.ctx.currentTime;
+      this.nodes.musicBus.gain.setTargetAtTime(0, t, 0.15);
+      const srcs = this._musicSources; this._musicSources = [];
+      setTimeout(() => { for (const o of srcs) { try { o.stop(); } catch (e) {} } }, 700);
+    }
   }
 
   update(state, carDef, events, opts = {}) {

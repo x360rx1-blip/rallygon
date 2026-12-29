@@ -33,9 +33,9 @@ export const COMPOUND_IDS = Object.keys(TIRE_COMPOUNDS);
 export const CARS = [
   {
     id: 'groupb',
-    name: { ru: 'Легенда Группы B · 1985', en: '1985 Group B Legend' },
-    shortName: { ru: 'Группа B', en: 'Group B' },
-    origin: { ru: 'Ингольштадт, Германия', en: 'Ingolstadt, Germany' },
+    name: { ru: 'Легенда Группы B · 1985', en: '1985 Group B Legend', de: '1985 Gruppe-B-Legende', es: 'Leyenda del Grupo B 1985', fi: '1985 B-ryhmän legenda' },
+    shortName: { ru: 'Группа B', en: 'Group B', de: 'Gruppe B', es: 'Grupo B', fi: 'B-ryhmä' },
+    origin: { ru: 'Ингольштадт, Германия', en: 'Ingolstadt, Germany', de: 'Ingolstadt, Deutschland', es: 'Ingolstadt, Alemania', fi: 'Ingolstadt, Saksa' },
     drivetrain: 'AWD',
     driveFrontShare: 0.42, // rear-biased AWD, tail-happy
     diffLock: 0.65,
@@ -43,10 +43,13 @@ export const CARS = [
     powerHP: 550,
     zero100: 3.4,
     topSpeedKmh: 222,
-    gearboxKind: { ru: '5-ступ. МКПП', en: '5-speed manual' },
+    gearboxKind: { ru: '5-ступ. МКПП', en: '5-speed manual', de: '5-Gang H-Schaltung', es: 'Manual de 5 velocidades', fi: '5-vaihteinen manuaali' },
     description: {
       ru: 'Сырая мощь и чудовищная турбояма. Квадратный аэрообвес, четыре круглые фары и характер, который прощает ошибки только самым быстрым. Рулите газом — зад всегда готов уйти в занос.',
       en: 'Raw power and monstrous turbo lag. Boxy aero, four round nose lamps and a character that only forgives the fastest drivers. Steer with the throttle — the rear is always ready to step out.',
+      de: 'Rohe Kraft und gewaltiges Turboloch. Kantige Aero, vier runde Scheinwerfer und Charakter, der nur den Schnellsten verzeiht. Lenken Sie mit dem Gas — das Heck will immer ausbrechen.',
+      es: 'Potencia bruta y un enorme hueco de turbo. Aero cuadrado, cuatro faros redondos y un carácter que solo perdona a los más rápidos. Dirija con el acelerador: la zaga siempre quiere irse.',
+      fi: 'Raaka voima ja valtava turbon viive. Kulmikas aero, neljä pyöreää ajovaloa ja luonne, joka antaa anteeksi vain nopeimmille. Ohjaa kaasulla — perä haluaa aina lähteä luisuun.',
     },
     // torque at full boost, Nm vs rpm
     torqueCurve: [
@@ -79,9 +82,9 @@ export const CARS = [
   },
   {
     id: 'jdm98',
-    name: { ru: 'Японская турбо-икона · 1998', en: '1998 JDM Turbo Icon' },
+    name: { ru: 'Японская турбо-икона · 1998', en: '1998 JDM Turbo Icon', de: '1998 JDM Turbo-Ikone', es: 'Icono Turbo JDM 1998', fi: '1998 JDM-turboikoni' },
     shortName: { ru: 'JDM ’98', en: 'JDM ’98' },
-    origin: { ru: 'Фудзи, Япония', en: 'Fuji, Japan' },
+    origin: { ru: 'Фудзи, Япония', en: 'Fuji, Japan', de: 'Fuji, Japan', es: 'Fuji, Japón', fi: 'Fuji, Japani' },
     drivetrain: 'AWD',
     driveFrontShare: 0.50,
     diffLock: 0.50,
@@ -89,10 +92,13 @@ export const CARS = [
     powerHP: 335,
     zero100: 4.6,
     topSpeedKmh: 242,
-    gearboxKind: { ru: '6-ступ. МКПП', en: '6-speed manual' },
+    gearboxKind: { ru: '6-ступ. МКПП', en: '6-speed manual', de: '6-Gang manuell', es: 'Manual de 6 velocidades', fi: '6-vaihteinen manuaali' },
     description: {
       ru: 'Сбалансированная машина с фирменным рокотом оппозитного двигателя. Точная морда, честный полный привод и характер, который учит пилотажа, а не пугает. Идеальный выбор для грязного Уэльса.',
       en: 'A balanced machine with the signature boxer-engine rumble. Sharp front end, honest all-wheel drive and a character that teaches car control instead of scaring you. Perfect for muddy Wales.',
+      de: 'Ausgewogenes Auto mit dem typischen Boxer-Grollen. Scharfe Front, ehrlicher Allrad und Charakter, der Fahren lehrt, statt zu erschrecken. Perfekt für das schlammige Wales.',
+      es: 'Un coche equilibrado con el característico ronroneo bóxer. Frontal afilado, tracción total honesta y un carácter que enseña a conducir sin asustar. Perfecto para el barro de Gales.',
+      fi: 'Tasapainoinen auto tunnusomaisella bokserin murinalla. Terävä keula, rehellinen neliveto ja luonne, joka opettaa ajamista pelottelun sijaan. Täydellinen mutaiseen Walesiin.',
     },
     torqueCurve: [
       [1200, 260], [2200, 340], [3200, 405], [4200, 435], [5200, 418],
@@ -124,9 +130,9 @@ export const CARS = [
   },
   {
     id: 'wrc24',
-    name: { ru: 'Современный WRC Hybrid · 2024', en: 'Modern WRC Hybrid · 2024' },
-    shortName: { ru: 'WRC Hybrid', en: 'WRC Hybrid' },
-    origin: { ru: 'Альцера, Финляндия', en: 'Alzenau, Finland' },
+    name: { ru: 'Современный WRC Hybrid · 2024', en: 'Modern WRC Hybrid · 2024', de: 'Moderner WRC Hybrid · 2024', es: 'WRC Híbrido moderno · 2024', fi: 'Moderni WRC-hybridi · 2024' },
+    shortName: { ru: 'WRC Hybrid', en: 'WRC Hybrid', de: 'WRC Hybrid', es: 'WRC Híbrido', fi: 'WRC-hybridi' },
+    origin: { ru: 'Альцера, Финляндия', en: 'Alzenau, Finland', de: 'Alzenau, Finnland', es: 'Alzenau, Finlandia', fi: 'Alzenau, Suomi' },
     drivetrain: 'AWD',
     driveFrontShare: 0.48,
     diffLock: 0.85,
@@ -134,10 +140,13 @@ export const CARS = [
     powerHP: 550,
     zero100: 3.1,
     topSpeedKmh: 230,
-    gearboxKind: { ru: '6-ступ. секвентальная', en: '6-speed sequential' },
+    gearboxKind: { ru: '6-ступ. секвентальная', en: '6-speed sequential', de: '6-Gang sequentiell', es: 'Secuencial de 6 velocidades', fi: '6-vaihteinen sekventiaali' },
     description: {
       ru: 'Гибридный монстр с электронаддувом: турбоямы почти нет, переключения — за 45 миллисекунд, а прижимная сила держит машину на асфальте Монте-Карло лучше, чем гоночный трек. Самая быстрая машина в гараже.',
       en: 'A hybrid monster with electric boost: virtually no turbo lag, 45-millisecond shifts, and downforce that pins the car to Monte Carlo tarmac harder than a race track. The fastest car in the garage.',
+      de: 'Hybrid-Monster mit Elektro-Boost: praktisch kein Turboloch, Schaltzeiten von 45 Millisekunden und Abtrieb, der das Auto in Monte Carlo auf den Asphalt nagelt. Das schnellste Auto in der Garage.',
+      es: 'Un monstruo híbrido con impulso eléctrico: casi sin hueco de turbo, cambios en 45 milisegundos y una carga que pega el coche al asfalto de Montecarlo más que un circuito. El coche más rápido del garaje.',
+      fi: 'Hybridihirviö sähkövahvistuksella: käytännössä ei turbon viivettä, vaihdot 45 millisekunnissa ja downforce, joka liimaa auton Monten asfalttiin kiinni kuin ratakone. Garagen nopein auto.',
     },
     torqueCurve: [
       [1500, 380], [2400, 500], [3300, 595], [4200, 645], [5200, 615],

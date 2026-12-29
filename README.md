@@ -2,7 +2,7 @@
 
 **Русский** · [English](#english)
 
-Ультра-реалистичный 3D раллийный симулятор на **Three.js** и **Cannon-es**: физика подвески и полного привода, турбомоторы с турбоямой, три легендарных автомобиля, три суровых этапа, живой штурман с голосовыми подсказками и полная двуязычная локализация RU/EN.
+Ультра-реалистичный 3D раллийный симулятор на **Three.js** и **Cannon-es**: физика подвески и полного привода, турбомоторы с турбоямой, три легендарных автомобиля, три суровых этапа, живой штурман с голосовыми подсказками и полная локализация на 5 языков (RU/EN/DE/ES/FI), расширенные настройки коммерческого уровня, снегопад с накоплением снега на машине и генеративная музыка в меню.
 
 ## Возможности
 
@@ -24,6 +24,7 @@
 - **Звук** — полностью синтезируется Web Audio: двигатель по оборотам, свист турбины и BOV, гравий по днищу, визг резины, ветер, дождь, глухие удары подвески на приземлениях.
 - **Графика** — PBR-материалы, тени, отражения окружения (HDRI с CDN с процедурным фолбэком), ACES-тонемаппинг, Bloom, FOV от скорости, тряска камеры, раскалённые тормозные диски, пламя из выхлопа, грязь на кузове, следы шин и шлейфы пыли/грязи/снега.
 - **Камеры (C)**: преследования, на капоте, в кокпите (с рулём, который крутится).
+- **Настройки**: пресеты графики (низкое→ультра), масштаб разрешения, FOV, вибрация камеры, единицы скорости (км/ч / mph), чувствительность руля, скорость речи штурмана, переопределение погоды, громкости музыки/голоса/эффектов — всё сохраняется.
 - **HUD**: аналоговый тахометр со shift-лампами, скорость, передача, давление турбины, бары газа/тормоза/ручника, мини-карта трассы, отсечки времени и рекорды этапов (сохраняются в браузере).
 
 ## Управление
@@ -102,7 +103,7 @@ scripts/check_syntax.mjs    — проверка синтаксиса модул
 <a name="english"></a>
 # RALLYGON 🏁 (English)
 
-An ultra-realistic 3D rally simulator built with **Three.js** and **Cannon-es**: suspension & AWD physics, turbocharged engines with spool lag, three legendary cars, three brutal stages, a live co-driver with spoken pace notes, and full RU/EN localization.
+An ultra-realistic 3D rally simulator built with **Three.js** and **Cannon-es**: suspension & AWD physics, turbocharged engines with spool lag, three legendary cars, three brutal stages, a live co-driver with spoken pace notes, and full localization in 5 languages (RU/EN/DE/ES/FI), commercial-grade settings, snowfall with snow accumulating on the car, and generative menu music.
 
 ## Highlights
 
@@ -112,6 +113,7 @@ An ultra-realistic 3D rally simulator built with **Three.js** and **Cannon-es**:
 - **Co-driver** — auto-generated pace notes (`6 Left`, `Three right, don't cut!`, `Hairpin left!`, `Jump over crest!`) with Web Speech voice callouts (en-US / ru-RU) plus HUD cards.
 - **Audio** — fully synthesized with Web Audio: RPM-tracking engine, turbo whistle & BOV flutter, gravel pinging the underbody, tyre screech, wind, rain, landing thuds, exhaust backfires.
 - **Graphics & cameras** — PBR materials, real-time shadows, HDRI reflections (CDN with procedural fallback), ACES tone mapping, subtle bloom, speed-dependent FOV, glowing brake discs, exhaust flames, body dirt accumulation, skidmarks and dust/splash plumes. Cameras: chase / hood / cockpit (`C` key).
+- **Settings** — graphics presets (low→ultra), resolution scale, FOV, camera shake, speed units (km/h / mph), steering sensitivity, co-driver speech rate, weather override, music/voice/effects volumes — all persisted.
 - **HUD** — analog tachometer with shift lights, speed, gear, boost, throttle/brake/handbrake bars, minimap, split times and persistent stage records.
 
 ## Controls

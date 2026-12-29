@@ -78,17 +78,17 @@ export function buildCar(carDef) {
   const group = new THREE.Group();
   const paint = new THREE.MeshPhysicalMaterial({
     color: carDef.colors.paint, metalness: 0.22, roughness: 0.34,
-    clearcoat: 0.75, clearcoatRoughness: 0.28, envMapIntensity: 1.0,
+    clearcoat: 0.85, clearcoatRoughness: 0.22, envMapIntensity: 1.45,
   });
   const accentMat = new THREE.MeshStandardMaterial({ color: carDef.colors.accent, roughness: 0.45, metalness: 0.15 });
   const carbon = new THREE.MeshStandardMaterial({ color: 0x17191c, roughness: 0.55, metalness: 0.35 });
   const trim = new THREE.MeshStandardMaterial({ color: 0x1d1f23, roughness: 0.8, metalness: 0.1 });
   const glassMat = new THREE.MeshPhysicalMaterial({
-    color: carDef.colors.glass, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.42, envMapIntensity: 1.5,
+    color: carDef.colors.glass, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.42, envMapIntensity: 2.1,
   });
   const headLensMat = new THREE.MeshStandardMaterial({ color: 0xf5efdb, emissive: 0xfff3cf, emissiveIntensity: 0.35, roughness: 0.25 });
   const tailMat = new THREE.MeshStandardMaterial({ color: 0x5a0d0d, emissive: 0xff1a1a, emissiveIntensity: 0.55, roughness: 0.35 });
-  const chrome = new THREE.MeshStandardMaterial({ color: 0xb8bcc0, roughness: 0.28, metalness: 0.9 });
+  const chrome = new THREE.MeshStandardMaterial({ color: 0xb8bcc0, roughness: 0.22, metalness: 0.95, envMapIntensity: 1.5 });
 
   const M = (geo, mat, x = 0, y = 0, z = 0, parent = group) => {
     const m = new THREE.Mesh(geo, mat);
@@ -298,6 +298,27 @@ export function buildCar(carDef) {
   hoodDecal.castShadow = false;
   group.add(hoodDecal);
 
+  // --- accumulated snow on roof / hood / rear deck (visible in snowfall) ---
+  const snowMat = new THREE.MeshStandardMaterial({ color: 0xf4f8fc, roughness: 0.92, metalness: 0, transparent: true, opacity: 0 });
+  const snowMeshes = [];
+  const addSnowPatch = (w, h, d, x, y, z, rx = 0) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), snowMat);
+    m.position.set(x, y, z);
+    m.rotation.x = rx;
+    m.castShadow = false;
+    m.visible = false;
+    group.add(m);
+    snowMeshes.push(m);
+    return m;
+  };
+  addSnowPatch(W * 0.72, 0.05, cabinLen * 0.70, 0, 0.575, style === 'groupb' ? 0.10 : 0.20);
+  addSnowPatch(0.88, 0.04, 1.15, 0, -0.065, -L * 0.28, 0.05);
+  addSnowPatch(W * 0.80, 0.04, 0.95, 0, 0.075, L / 2 - L * 0.15);
+  // snow also cakes onto the wheel-arch tops a touch
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    addSnowPatch(0.30, 0.035, 1.05, sx * (W / 2 - 0.10), -0.10, sz * wb2);
+  }
+
   // --- interior (cockpit cam) ---
   const interior = new THREE.Group();
   const dashMat = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.9 });
@@ -420,7 +441,7 @@ export function buildCar(carDef) {
   const tireMat = new THREE.MeshStandardMaterial({
     color: 0x171717, roughness: 0.96, metalness: 0, bumpMap: _tread, bumpScale: 0.6,
   });
-  const rimMat = new THREE.MeshStandardMaterial({ color: carDef.colors.rim, roughness: 0.32, metalness: 0.85 });
+  const rimMat = new THREE.MeshStandardMaterial({ color: carDef.colors.rim, roughness: 0.26, metalness: 0.9, envMapIntensity: 1.35 });
   const caliperMat = new THREE.MeshStandardMaterial({ color: carDef.colors.caliper, roughness: 0.45, metalness: 0.3 });
   const R = carDef.wheelRadius, WW = carDef.wheelWidth;
   const wheels = [];
@@ -478,7 +499,7 @@ export function buildCar(carDef) {
   const api = {
     group, wheels, steeringWheel, gearLever, hbLever, flame, flameLight,
     wipers, spots, headLensMat, tailMat, dashLights,
-    paintMats: [paint], basePaint: new THREE.Color(carDef.colors.paint),
+    paintMats: [paint], basePaint: new THREE.Color(carDef.colors.paint), snowMat, snowMeshes,
     shiftPulse: 0,
     update(dt, state, opts = {}) {
       const t = opts.time || 0;
@@ -528,6 +549,13 @@ export function buildCar(carDef) {
       for (const s of spots) s.intensity += (targetI - s.intensity) * Math.min(1, dt * 8);
       headLensMat.emissiveIntensity = lightsOn ? 3.2 : 0.35;
       tailMat.emissiveIntensity = state.brake > 0.05 || state.handbrake ? 3.4 : 0.55;
+      // accumulated snow (builds up while snowing & slow, blows off at speed)
+      const snowAmt = Math.min(1, Math.max(0, opts.snowAmount || 0));
+      snowMat.opacity = snowAmt * 0.96;
+      for (const m of snowMeshes) {
+        m.visible = snowAmt > 0.03;
+        m.scale.y = 0.35 + snowAmt * 1.3;
+      }
       // wipers
       for (const w of wipers) {
         if (opts.wipersOn) {

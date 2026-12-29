@@ -5,7 +5,6 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 import { loadAssets } from './core/AssetLoader.js';
 import { Input } from './core/Input.js';
@@ -15,7 +14,7 @@ import { TrackData } from './tracks/TrackData.js';
 import { buildStage, disposeObject } from './tracks/TrackBuilder.js';
 import { buildCar } from './cars/CarFactory.js';
 import { createWorld, Vehicle } from './physics/VehiclePhysics.js';
-import { SpraySystem, RainSystem, SPRAY } from './effects/Particles.js';
+import { SpraySystem, RainSystem, SnowSystem, SPRAY } from './effects/Particles.js';
 import { SkidmarkSystem } from './effects/Skidmarks.js';
 import { AudioEngine } from './audio/AudioEngine.js';
 import { Codriver } from './audio/Codriver.js';
@@ -49,6 +48,21 @@ input.bindTouch();
 
 const audio = new AudioEngine();
 
+// first user gesture unlocks Web Audio (browser policy) and starts menu music in menus
+function unlockAudio() {
+  const first = !audioUnlocked;
+  audioUnlocked = true;
+  audio.init();
+  if (first) {
+    audio.setVolumes(ui.settings.volumes);
+    audio.setMuted(muted);
+    input.sensitivity = ui.settings.steeringSens ?? 1;
+  }
+  if (mode === 'menu' && ui.settings.musicOn !== false) audio.startMenuMusic();
+}
+window.addEventListener('pointerdown', unlockAudio);
+window.addEventListener('keydown', unlockAudio);
+
 // ---------------- mutable game state ----------------
 let mode = 'loading';            // loading | menu | countdown | racing | paused | finished
 let pausedFrom = 'racing';
@@ -58,7 +72,7 @@ let track = null, stageDef = null, carDef = null;
 let stageBuilt = null;
 let world = null, vehicle = null, carMesh = null;
 let codriver = null;
-let spray = null, rain = null, skidmarks = null;
+let spray = null, rain = null, snowSys = null, skidmarks = null;
 
 let cameraMode = 0;              // 0 chase, 1 hood, 2 cockpit
 let snapCamera = true;
@@ -76,6 +90,9 @@ let finishData = null;
 let countT = 0, countIdx = -1, goHideT = 0;
 let flameT = 0;
 let dirtiness = 0;
+let snowAmount = 0;
+let currentWeather = { rain: 0, snow: 0 };
+let audioUnlocked = false;
 let flippedTimer = 0;
 let landShake = 0;
 let lightsOn = false;
@@ -116,10 +133,11 @@ function rebuildCarOnly(carId) {
   vehicle.resetToS(splits.length ? (vehicle.state.s || 0) : 0);
   carMesh = buildCar(carDef);
   scene.add(carMesh.group);
-  codriver = new Codriver(track.notes, (note, text) => ui.showNote(note, text));
+  codriver = new Codriver(track.notes, (note, text) => { if (ui.settings.showNotes !== false) ui.showNote(note, text); });
   codriver.setLanguage(ui.lang);
   codriver.volume = ui.settings.volumes.voice;
   codriver.voiceEnabled = ui.settings.voiceOn;
+  codriver.rate = ui.settings.voiceRate || 1.18;
   codriver.resetFrom(vehicle.state.s || 0);
   applyDirt(0, true);
   snapCamera = true;
@@ -138,6 +156,7 @@ function rebuildAll(stageId, carId) {
   }
   if (spray) { spray.dispose(scene); spray = null; }
   if (rain) { rain.dispose(scene); rain = null; }
+  if (snowSys) { snowSys.dispose(scene); snowSys = null; }
   if (skidmarks) { skidmarks.dispose(scene); skidmarks = null; }
   disposeVehicleAndWorld();
 
@@ -155,15 +174,17 @@ function rebuildAll(stageId, carId) {
   carMesh = buildCar(carDef);
   scene.add(carMesh.group);
 
-  codriver = new Codriver(track.notes, (note, text) => ui.showNote(note, text));
+  codriver = new Codriver(track.notes, (note, text) => { if (ui.settings.showNotes !== false) ui.showNote(note, text); });
   codriver.setLanguage(ui.lang);
   codriver.volume = ui.settings.volumes.voice;
   codriver.voiceEnabled = ui.settings.voiceOn;
+  codriver.rate = ui.settings.voiceRate || 1.18;
   codriver.resetFrom(0);
 
   spray = new SpraySystem(scene);
   rain = new RainSystem(scene);
-  rain.setEnabled(stageDef.features3d.rain > 0);
+  snowSys = new SnowSystem(scene);
+  applyWeather();
   skidmarks = new SkidmarkSystem(scene);
 
   lightsOn = stageDef.headlightsDefault;
@@ -227,8 +248,15 @@ const ui = new UI({
     if (codriver) {
       codriver.volume = s.volumes.voice;
       codriver.voiceEnabled = s.voiceOn;
+      codriver.rate = s.voiceRate || 1.18;
     }
+    input.sensitivity = s.steeringSens ?? 1;
     applyQuality();
+    applyWeather();
+    if (audioUnlocked) {
+      if (s.musicOn !== false && mode === 'menu') audio.startMenuMusic();
+      else if (s.musicOn === false) audio.stopMenuMusic();
+    }
   },
   onResetDefaults() {
     applyQuality();
@@ -240,14 +268,45 @@ const ui = new UI({
 
 function applyQuality() {
   const s = ui.settings;
-  if (stageBuilt) stageBuilt.sun.castShadow = s.shadows;
+  const q = s.quality || 'high';
+  if (stageBuilt) {
+    stageBuilt.sun.castShadow = s.shadows;
+    const sz = q === 'ultra' || q === 'high' ? 2048 : q === 'medium' ? 1024 : 512;
+    if (stageBuilt.sun.shadow.mapSize.x !== sz) {
+      stageBuilt.sun.shadow.mapSize.set(sz, sz);
+      if (stageBuilt.sun.shadow.map) { stageBuilt.sun.shadow.map.dispose(); stageBuilt.sun.shadow.map = null; }
+    }
+  }
   renderer.shadowMap.enabled = s.shadows;
+  const prCap = q === 'ultra' ? 2 : q === 'high' ? 1.75 : q === 'medium' ? 1.35 : 1;
+  const pr = Math.min(window.devicePixelRatio || 1, prCap) * (s.resolutionScale || 1);
+  renderer.setPixelRatio(pr);
+  composer.setPixelRatio(pr);
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
+}
+
+function effectiveWeather() {
+  const modeSetting = ui.settings.weather || 'auto';
+  const f = stageDef ? stageDef.features3d : {};
+  if (modeSetting === 'rain') return { rain: 1, snow: 0 };
+  if (modeSetting === 'snow') return { rain: 0, snow: 1 };
+  if (modeSetting === 'clear') return { rain: 0, snow: 0 };
+  return { rain: f.rain ? 1 : 0, snow: f.snow || 0 };
+}
+
+function applyWeather() {
+  currentWeather = effectiveWeather();
+  if (rain) rain.setEnabled(currentWeather.rain > 0);
+  if (snowSys) snowSys.setEnabled(currentWeather.snow > 0, Math.max(0.25, currentWeather.snow));
 }
 
 function startRace() {
   audio.init();
   audio.setVolumes(ui.settings.volumes);
   audio.setMuted(muted);
+  audio.stopMenuMusic();
+  input.sensitivity = ui.settings.steeringSens ?? 1;
   ui.hideFinish();
   ui.hidePause();
   ui.showScreen(null);
@@ -270,6 +329,7 @@ function resetRace() {
   countIdx = -1;
   goHideT = 0;
   flameT = 0;
+  snowAmount = 0;
   flippedTimer = 0;
   landShake = 0;
   lightsOn = stageDef.headlightsDefault;
@@ -290,7 +350,9 @@ function quitToMenu() {
   if (codriver) codriver.resetFrom(0);
   if (skidmarks) skidmarks.reset();
   applyDirt(0);
+  snowAmount = 0;
   snapCamera = true;
+  if (audioUnlocked && ui.settings.musicOn !== false) audio.startMenuMusic();
 }
 
 function finishRace() {
@@ -316,7 +378,8 @@ function updateCamera(dt, state) {
   const right = _v2.set(1, 0, 0).applyQuaternion(_q);
   const up = _v3.set(0, 1, 0).applyQuaternion(_q);
   const speedKmh = state ? state.speedKmh : 0;
-  const shakeOn = ui.settings.shake;
+  const shakeAmt = ui.settings.shakeAmount ?? (ui.settings.shake === false ? 0 : 1);
+  const shakeOn = shakeAmt > 0.02;
   const rough = state && state.surface === 'offroad' ? 0.5 : 0.18;
   landShake = Math.max(0, landShake - dt * 1.4);
 
@@ -350,7 +413,7 @@ function updateCamera(dt, state) {
     lookSmooth.lerp(_v2.copy(vehicle.body.position).addScaledVector(fwd, 5).add(_v3.set(0, 1.15, 0)), snapCamera ? 1 : 1 - Math.exp(-dt * 9));
     camera.up.set(0, 1, 0);
     camera.lookAt(lookSmooth);
-    const targetFov = 62 + Math.min(1, speedKmh / 210) * 17;
+    const targetFov = (ui.settings.fov || 62) + Math.min(1, speedKmh / 210) * 17;
     fovCurrent.v += (targetFov - fovCurrent.v) * Math.min(1, dt * 3);
     if (Math.abs(camera.fov - fovCurrent.v) > 0.05) { camera.fov = fovCurrent.v; camera.updateProjectionMatrix(); }
   } else if (cameraMode === 1) {
@@ -361,7 +424,7 @@ function updateCamera(dt, state) {
     look.y -= 1.1;
     camera.up.copy(up);
     camera.lookAt(look);
-    if (Math.abs(camera.fov - 70) > 0.1) { camera.fov = 70; camera.updateProjectionMatrix(); }
+    { const hf = (ui.settings.fov || 64) + 8; if (Math.abs(camera.fov - hf) > 0.1) { camera.fov = hf; camera.updateProjectionMatrix(); } }
   } else {
     // cockpit cam
     const driverSide = carDef.liveryStyle === 'jdm' ? 0.36 : -0.36;
@@ -371,12 +434,12 @@ function updateCamera(dt, state) {
     look.y -= 0.35;
     camera.up.copy(up);
     camera.lookAt(look);
-    if (Math.abs(camera.fov - 78) > 0.1) { camera.fov = 78; camera.updateProjectionMatrix(); }
+    { const cf = (ui.settings.fov || 64) + 16; if (Math.abs(camera.fov - cf) > 0.1) { camera.fov = cf; camera.updateProjectionMatrix(); } }
   }
 
   // camera shake (speed, surface roughness, landing impacts, engine vibe at idle)
   if (shakeOn && (cameraMode === 0 || mode !== 'menu')) {
-    const amp = (Math.min(1, speedKmh / 190) * 0.05 + rough * 0.05 * Math.min(1, speedKmh / 70)) + landShake;
+    const amp = ((Math.min(1, speedKmh / 190) * 0.05 + rough * 0.05 * Math.min(1, speedKmh / 70)) * shakeAmt) + landShake;
     const t = tNow * 31;
     camera.position.x += (Math.sin(t * 1.31) + Math.sin(t * 2.17)) * amp * 0.5;
     camera.position.y += (Math.sin(t * 1.71) + Math.cos(t * 2.63)) * amp * 0.42;
@@ -509,16 +572,20 @@ function animate() {
       } else flippedTimer = 0;
     }
 
-    // dirt accumulation
+    // dirt accumulation + snow settling on the car (blows off at speed)
     if (mode === 'racing') {
       const loose = state.surface === 'offroad' ? 0.045 : state.surfKey === 'mud' ? 0.03 : 0.007;
       const speedFactor = Math.min(1, state.speedMs / 35);
       if (dirtiness < 1) applyDirt(Math.min(1, dirtiness + loose * speedFactor * dt));
+      if (currentWeather.snow > 0 && state.speedMs < 16) snowAmount = Math.min(1, snowAmount + dt * 0.055 * currentWeather.snow);
+      else if (state.speedMs > 18) snowAmount = Math.max(0, snowAmount - dt * 0.09);
+      else snowAmount = Math.max(0, snowAmount - dt * 0.006);
     }
 
     emitWheelEffects(dt, state);
   } else {
     physicsAcc = 0;
+    if (currentWeather.snow > 0) snowAmount = Math.min(1, snowAmount + dt * 0.02 * currentWeather.snow);
   }
 
   // countdown sequence
@@ -558,13 +625,15 @@ function animate() {
       time: tNow,
       flame: flameT,
       lightsOn,
-      wipersOn: stageDef ? (stageDef.wipersDefault || stageDef.features3d.rain > 0) : false,
+      wipersOn: stageDef ? (stageDef.wipersDefault || currentWeather.rain > 0) : false,
+      snowAmount,
     });
   }
 
   // particles / rain / scenery animation
   if (spray) spray.update(dt);
   if (rain && vehicle) rain.update(dt, vehicle.body.position);
+  if (snowSys && vehicle) snowSys.update(dt, vehicle.body.position, tNow);
   if (stageBuilt) {
     stageBuilt.update(tNow);
     // shadow camera follows the car for crisp shadows everywhere
@@ -580,7 +649,7 @@ function animate() {
   // audio
   if (vehicle && carDef) {
     if (mode === 'racing' || mode === 'countdown' || mode === 'finished') {
-      audio.update(state, carDef, frameEvents, { rainLevel: stageDef.features3d.rain });
+      audio.update(state, carDef, frameEvents, { rainLevel: currentWeather.rain });
     } else if (mode === 'menu') {
       audio.update({ rpm: carDef.idleRpm + Math.sin(tNow * 9) * 25, throttle: 0, boostNorm: 0, speedMs: 0, wheels: [] }, carDef, null, { rainLevel: 0 });
     }
@@ -662,6 +731,43 @@ window.addEventListener('resize', () => {
   composer.setSize(window.innerWidth, window.innerHeight);
 });
 
+
+/** Procedural outdoor environment for glossy PBR reflections (sky gradient + sun + ground). */
+function makeOutdoorEnvTexture(pmrem) {
+  const envScene = new THREE.Scene();
+  const sunDir = new THREE.Vector3(0.45, 0.5, -0.65).normalize();
+  const skyMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false,
+    uniforms: {
+      topColor: { value: new THREE.Color(0x3f74b8) },
+      horizonColor: { value: new THREE.Color(0xf6b878) },
+      groundColor: { value: new THREE.Color(0x6d7c5c) },
+      sunColor: { value: new THREE.Color(0xffdf9e) },
+      sunDirection: { value: sunDir },
+    },
+    vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: `
+      uniform vec3 topColor; uniform vec3 horizonColor; uniform vec3 groundColor;
+      uniform vec3 sunColor; uniform vec3 sunDirection; varying vec3 vDir;
+      void main(){
+        vec3 d = normalize(vDir);
+        vec3 col = d.y >= 0.0 ? mix(horizonColor, topColor, pow(d.y, 0.55)) : mix(horizonColor, groundColor, pow(-d.y, 0.6));
+        float s = max(dot(d, sunDirection), 0.0);
+        col += sunColor * (pow(s, 240.0) * 2.2 + pow(s, 10.0) * 0.35);
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+  });
+  envScene.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), skyMat));
+  const sunBall = new THREE.Mesh(new THREE.SphereGeometry(2.4, 12, 8), new THREE.MeshBasicMaterial({ color: 0xfff3d0 }));
+  sunBall.position.copy(sunDir).multiplyScalar(38);
+  envScene.add(sunBall);
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(48, 24), new THREE.MeshBasicMaterial({ color: 0x5c6b4a }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -2.5;
+  envScene.add(ground);
+  return pmrem.fromScene(envScene, 0.05).texture;
+}
+
 // ---------------- boot ----------------
 async function boot() {
   ui.setLoading(0.05, 'loading.textures');
@@ -674,14 +780,12 @@ async function boot() {
   const pmrem = new THREE.PMREMGenerator(renderer);
   try {
     if (assets.envTexture) {
-      const envRT = pmrem.fromEquirectangular(assets.envTexture);
-      scene.environment = envRT.texture;
+      scene.environment = pmrem.fromEquirectangular(assets.envTexture).texture;
     } else {
-      const envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
-      scene.environment = envRT.texture;
+      scene.environment = makeOutdoorEnvTexture(pmrem);
     }
   } catch (e) {
-    try { scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; } catch (e2) {}
+    try { scene.environment = makeOutdoorEnvTexture(pmrem); } catch (e2) {}
   }
 
   ui.setLoading(0.88, 'loading.car');

@@ -26,6 +26,9 @@
   <div class="lang-switch" role="group" aria-label="Language">
     <button class="lang-btn" data-lang="ru">RU</button>
     <button class="lang-btn" data-lang="en">EN</button>
+    <button class="lang-btn" data-lang="de">DE</button>
+    <button class="lang-btn" data-lang="es">ES</button>
+    <button class="lang-btn" data-lang="fi">FI</button>
   </div>
 </header>
 
@@ -43,7 +46,9 @@
 <!-- ======= MAIN MENU ======= -->
 <section id="screen-main" class="overlay-screen hidden">
   <div class="menu-panel">
+    <div class="flag-ribbon"></div>
     <div class="game-logo big">RALLY<span>GON</span></div>
+    <div id="menu-showcase" class="menu-showcase"></div>
     <p class="subtitle" data-i18n="app.subtitle">Раллийный симулятор</p>
     <p class="tagline" data-i18n="menu.tagline">Три легендарных автомобиля…</p>
     <nav class="main-menu">
@@ -112,13 +117,46 @@
   <div class="sheet narrow">
     <div class="sheet-head"><h2 data-i18n="settings.title">Настройки</h2></div>
     <div class="settings-list">
+
       <div class="setting-row">
         <span data-i18n="settings.language">Язык интерфейса и штурмана</span>
         <div class="lang-switch inline">
-          <button class="lang-btn" data-lang="ru">Русский</button>
-          <button class="lang-btn" data-lang="en">English</button>
+          <button class="lang-btn" data-lang="ru">RU</button>
+          <button class="lang-btn" data-lang="en">EN</button>
+          <button class="lang-btn" data-lang="de">DE</button>
+          <button class="lang-btn" data-lang="es">ES</button>
+          <button class="lang-btn" data-lang="fi">Suomi</button>
         </div>
       </div>
+
+      <h3 class="settings-section" data-i18n="settings.graphics">Графика</h3>
+      <div class="setting-row">
+        <span data-i18n="settings.qualityPreset">Пресет качества</span>
+        <div class="seg-row" id="quality-row">
+          <button class="seg-btn" data-quality="low" data-i18n="quality.low">Низкое</button>
+          <button class="seg-btn" data-quality="medium" data-i18n="quality.medium">Среднее</button>
+          <button class="seg-btn" data-quality="high" data-i18n="quality.high">Высокое</button>
+          <button class="seg-btn" data-quality="ultra" data-i18n="quality.ultra">Ультра</button>
+        </div>
+      </div>
+      <div class="setting-row col">
+        <label><span data-i18n="settings.resolution">Масштаб разрешения</span> <b id="set-resolution-val"></b></label>
+        <input id="set-resolution" type="range" min="50" max="100" value="100" />
+      </div>
+      <div class="setting-row col">
+        <label><span data-i18n="settings.fov">Базовый FOV камеры</span> <b id="set-fov-val"></b></label>
+        <input id="set-fov" type="range" min="55" max="95" value="64" />
+      </div>
+      <label class="setting-row check"><span data-i18n="settings.bloom">Свечение (Bloom)</span>
+        <input id="set-bloom" type="checkbox" checked /></label>
+      <label class="setting-row check"><span data-i18n="settings.shadows">Тени</span>
+        <input id="set-shadows" type="checkbox" checked /></label>
+      <div class="setting-row col">
+        <label><span data-i18n="settings.shake">Вибрация камеры</span> <b id="set-shake-val"></b></label>
+        <input id="set-shake-amount" type="range" min="0" max="100" value="100" />
+      </div>
+
+      <h3 class="settings-section" data-i18n="settings.audio">Звук</h3>
       <div class="setting-row col">
         <label><span data-i18n="settings.volumeMaster">Общая громкость</span> <b id="vol-master-val"></b></label>
         <input id="vol-master" type="range" min="0" max="100" value="90" />
@@ -135,20 +173,48 @@
         <label><span data-i18n="settings.volumeVoice">Голос штурмана</span> <b id="vol-voice-val"></b></label>
         <input id="vol-voice" type="range" min="0" max="100" value="90" />
       </div>
+      <div class="setting-row col">
+        <label><span data-i18n="settings.volumeMusic">Музыка в меню</span> <b id="vol-music-val"></b></label>
+        <input id="vol-music" type="range" min="0" max="100" value="70" />
+      </div>
+      <label class="setting-row check"><span data-i18n="settings.musicOn">Музыка в главном меню</span>
+        <input id="set-music-on" type="checkbox" checked /></label>
       <label class="setting-row check"><span data-i18n="settings.voiceOn">Голосовые подсказки штурмана</span>
         <input id="set-voice-on" type="checkbox" checked /></label>
-      <label class="setting-row check"><span data-i18n="settings.bloom">Свечение (Bloom)</span>
-        <input id="set-bloom" type="checkbox" checked /></label>
-      <label class="setting-row check"><span data-i18n="settings.shadows">Тени</span>
-        <input id="set-shadows" type="checkbox" checked /></label>
-      <label class="setting-row check"><span data-i18n="settings.shake">Вибрация камеры</span>
-        <input id="set-shake" type="checkbox" checked /></label>
+      <div class="setting-row col">
+        <label><span data-i18n="settings.voiceRate">Скорость речи штурмана</span> <b id="set-voice-rate-val"></b></label>
+        <input id="set-voice-rate" type="range" min="70" max="160" value="118" />
+      </div>
+
+      <h3 class="settings-section" data-i18n="settings.gameplay">Геймплей</h3>
       <div class="setting-row">
         <span data-i18n="settings.camera">Камера по умолчанию</span>
         <div class="seg-row" id="camera-default-row">
           <button class="seg-btn" data-cam="0" data-i18n="hud.cameraChase">Преследования</button>
           <button class="seg-btn" data-cam="1" data-i18n="hud.cameraHood">Капот</button>
           <button class="seg-btn" data-cam="2" data-i18n="hud.cameraCockpit">Кокпит</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <span data-i18n="settings.units">Единицы скорости</span>
+        <div class="seg-row" id="units-row">
+          <button class="seg-btn" data-units="kmh" data-i18n="units.kmh">км/ч</button>
+          <button class="seg-btn" data-units="mph" data-i18n="units.mph">миль/ч</button>
+        </div>
+      </div>
+      <div class="setting-row col">
+        <label><span data-i18n="settings.steeringSens">Чувствительность руля</span> <b id="set-steering-sens-val"></b></label>
+        <input id="set-steering-sens" type="range" min="50" max="150" value="100" />
+      </div>
+      <label class="setting-row check"><span data-i18n="settings.showNotes">Визуальные подсказки штурмана</span>
+        <input id="set-show-notes" type="checkbox" checked /></label>
+      <div class="setting-row">
+        <span data-i18n="settings.weather">Погода (переопределение)</span>
+        <div class="seg-row" id="weather-row">
+          <button class="seg-btn" data-weather="auto" data-i18n="weather.auto">Автоматически</button>
+          <button class="seg-btn" data-weather="clear" data-i18n="weather.clear">Ясно</button>
+          <button class="seg-btn" data-weather="rain" data-i18n="weather.rain">Дождь</button>
+          <button class="seg-btn" data-weather="snow" data-i18n="weather.snow">Снегопад</button>
         </div>
       </div>
       <div class="setting-row">
@@ -228,7 +294,7 @@
       </svg>
       <div class="digital">
         <div class="gear-box"><span id="hud-gear">1</span></div>
-        <div class="speed-box"><span id="hud-speed">0</span><small data-i18n="common.kt">км/ч</small></div>
+        <div class="speed-box"><span id="hud-speed">0</span><small id="hud-speed-unit">км/ч</small></div>
       </div>
     </div>
   </div>

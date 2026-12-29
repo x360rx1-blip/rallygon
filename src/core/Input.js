@@ -5,6 +5,7 @@ export class Input {
     this.keys = new Set();
     this.pressed = new Set();
     this.steer = 0;
+    this.sensitivity = 1;
     this.touch = { left: false, right: false, gas: false, brake: false, hand: false };
 
     window.addEventListener('keydown', (e) => {
@@ -36,7 +37,7 @@ export class Input {
   getState(dt) {
     const left = this.has('KeyA', 'ArrowLeft') || this.touch.left;
     const right = this.has('KeyD', 'ArrowRight') || this.touch.right;
-    const target = (right ? 1 : 0) - (left ? 1 : 0);
+    const target = Math.max(-1, Math.min(1, ((right ? 1 : 0) - (left ? 1 : 0)) * (this.sensitivity || 1)));
     const rate = target !== 0 ? 4.6 : 7.0;
     if (this.steer < target) this.steer = Math.min(target, this.steer + rate * dt);
     else this.steer = Math.max(target, this.steer - rate * dt);

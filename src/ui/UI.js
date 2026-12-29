@@ -1,7 +1,7 @@
 // RALLYGON UI controller: menus, garage/track cards, settings, HUD, tachometer, minimap, notes.
 import { CARS, getCar, TIRE_COMPOUNDS, COMPOUND_IDS, defaultSetupForCompound } from '../cars/carDefinitions.js';
 import { STAGES, getStage } from '../tracks/stageDefinitions.js';
-import { tt, formatTime, formatDelta } from '../i18n/translations.js';
+import { tt, formatTime, formatDelta, normalizeLang } from '../i18n/translations.js';
 
 const STORAGE_KEY = 'rallygon-settings-v1';
 const $ = (s) => document.querySelector(s);
@@ -12,11 +12,20 @@ function defaultSettings() {
   for (const c of CARS) setups[c.id] = defaultSetupForCompound(getStage('finland').suggestedCompound);
   return {
     lang: 'ru',
-    volumes: { master: 0.9, engine: 0.9, effects: 0.9, voice: 0.9 },
+    volumes: { master: 0.9, engine: 0.9, effects: 0.9, voice: 0.9, music: 0.7 },
     voiceOn: true,
+    voiceRate: 1.18,
     bloom: true,
     shadows: true,
-    shake: true,
+    quality: 'high',
+    resolutionScale: 1,
+    fov: 64,
+    shakeAmount: 1,
+    musicOn: true,
+    units: 'kmh',
+    steeringSens: 1,
+    showNotes: true,
+    weather: 'auto',
     defaultCamera: 0,
     selectedCarId: 'groupb',
     selectedStageId: 'finland',
@@ -31,12 +40,14 @@ function loadSettings() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return base;
     const saved = JSON.parse(raw);
-    return {
+    const merged = {
       ...base, ...saved,
       volumes: { ...base.volumes, ...(saved.volumes || {}) },
       setups: { ...base.setups, ...(saved.setups || {}) },
       bestTimes: { ...(saved.bestTimes || {}) },
     };
+    if (saved.shakeAmount === undefined) merged.shakeAmount = saved.shake === false ? 0 : 1;
+    return merged;
   } catch (e) { return base; }
 }
 
@@ -50,7 +61,7 @@ export class UI {
   constructor(callbacks = {}) {
     this.cb = callbacks;
     this.settings = loadSettings();
-    this.lang = this.settings.lang === 'en' ? 'en' : 'ru';
+    this.lang = normalizeLang(this.settings.lang);
     this.stageLengths = {};
     this._noteTimer = null;
     this._flashTimer = null;
@@ -86,7 +97,7 @@ export class UI {
 
   /* ---------------- language ---------------- */
   applyLanguage(lang, save = true) {
-    this.lang = lang === 'en' ? 'en' : 'ru';
+    this.lang = normalizeLang(lang);
     this.settings.lang = this.lang;
     document.documentElement.lang = this.lang;
     for (const el of $$('[data-i18n]')) {
@@ -100,7 +111,24 @@ export class UI {
     this.renderTracks();
     this.renderCars();
     this.refreshSetupPanel();
+    this.refreshShowcase();
+    this._updateSpeedUnit();
     if (this.cb.onLanguageChanged) this.cb.onLanguageChanged(this.lang);
+  }
+
+  _updateSpeedUnit() {
+    const el = $('#hud-speed-unit');
+    if (el) el.textContent = this.settings.units === 'mph' ? tt(this.lang, 'common.mph') : tt(this.lang, 'common.kt');
+  }
+
+  refreshShowcase() {
+    const el = $('#menu-showcase');
+    if (!el) return;
+    const car = getCar(this.settings.selectedCarId);
+    const stage = getStage(this.settings.selectedStageId);
+    const best = this.settings.bestTimes[stage.id];
+    el.textContent = `${(car.name[this.lang] || car.name.en) || car.name.en} · ${(stage.name[this.lang] || stage.name.en) || stage.name.en}` +
+      (best ? ` · ${this.t('hud.best')} ${formatTime(best)}` : '');
   }
 
   /* ---------------- screens ---------------- */
@@ -154,10 +182,10 @@ export class UI {
       const best = this.settings.bestTimes[st.id];
       card.innerHTML = `
         <div class="card-swatch" style="background:${STAGE_SWATCH[st.id]}"><div class="swatch-car">${this.lang === 'ru' ? 'ЭТАП' : 'STAGE'}</div></div>
-        <h3>${st.name[this.lang]}</h3>
+        <h3>${(st.name[this.lang] || st.name.en)}</h3>
         <div class="card-sub">${tt(this.lang, st.surfaceLabelKey)} · ${len ? `${this.t('tracks.length')} ${(len / 1000).toFixed(2)} km` : ''}</div>
-        <p>${st.description[this.lang]}</p>
-        <div class="card-meta"><span class="chip">${st.features[this.lang]}</span></div>
+        <p>${(st.description[this.lang] || st.description.en)}</p>
+        <div class="card-meta"><span class="chip">${(st.features[this.lang] || st.features.en)}</span></div>
         ${best ? `<div class="best-line">${this.t('hud.best')}: ${formatTime(best)}</div>` : ''}
       `;
       card.addEventListener('click', () => {
@@ -175,7 +203,8 @@ export class UI {
     }
     const stage = getStage(this.settings.selectedStageId);
     const line = $('#garage-stage-line');
-    if (line) line.textContent = stage.name[this.lang];
+    if (line) line.textContent = (stage.name[this.lang] || stage.name.en);
+    this.refreshShowcase();
   }
 
   renderCars() {
@@ -188,15 +217,15 @@ export class UI {
       card.className = 'card' + (this.settings.selectedCarId === car.id ? ' selected' : '');
       card.setAttribute('data-selected-label', this.t('garage.selected'));
       card.innerHTML = `
-        <div class="card-swatch" style="background:linear-gradient(120deg,${hex(car.colors.paint)} 0%,${hex(car.colors.accent)} 130%)"><div class="swatch-car">${car.shortName[this.lang]}</div></div>
-        <h3>${car.name[this.lang]}</h3>
-        <div class="card-sub">${car.origin[this.lang]}</div>
-        <p>${car.description[this.lang]}</p>
+        <div class="card-swatch" style="background:linear-gradient(120deg,${hex(car.colors.paint)} 0%,${hex(car.colors.accent)} 130%)"><div class="swatch-car">${(car.shortName[this.lang] || car.shortName.en)}</div></div>
+        <h3>${(car.name[this.lang] || car.name.en)}</h3>
+        <div class="card-sub">${(car.origin[this.lang] || car.origin.en)}</div>
+        <p>${(car.description[this.lang] || car.description.en)}</p>
         <div class="specs-grid">
           <span class="sp-label">${this.t('specs.power')}</span><span class="sp-val">${car.powerHP} hp</span>
           <span class="sp-label">${this.t('specs.weight')}</span><span class="sp-val">${car.weight} kg</span>
           <span class="sp-label">${this.t('specs.drive')}</span><span class="sp-val">${car.drivetrain}</span>
-          <span class="sp-label">${this.t('specs.gearbox')}</span><span class="sp-val">${car.gearboxKind[this.lang]}</span>
+          <span class="sp-label">${this.t('specs.gearbox')}</span><span class="sp-val">${(car.gearboxKind[this.lang] || car.gearboxKind.en)}</span>
           <span class="sp-label">${this.t('specs.zero100')}</span><span class="sp-val">${car.zero100.toFixed(1)} ${this.t('common.sec')}</span>
           <span class="sp-label">${this.t('specs.topSpeed')}</span><span class="sp-val">${car.topSpeedKmh} ${this.t('common.kt')}</span>
         </div>
@@ -235,7 +264,7 @@ export class UI {
         const comp = TIRE_COMPOUNDS[cid];
         const btn = document.createElement('button');
         btn.className = 'seg-btn' + (setup.compound === cid ? ' active' : '');
-        btn.textContent = comp.name[this.lang];
+        btn.textContent = (comp.name[this.lang] || comp.name.en);
         btn.addEventListener('click', () => {
           setup.compound = cid;
           this.save();
@@ -261,13 +290,36 @@ export class UI {
     set('#vol-engine', v.engine, '#vol-engine-val');
     set('#vol-effects', v.effects, '#vol-effects-val');
     set('#vol-voice', v.voice, '#vol-voice-val');
-    $('#set-voice-on').checked = this.settings.voiceOn;
-    $('#set-bloom').checked = this.settings.bloom;
-    $('#set-shadows').checked = this.settings.shadows;
-    $('#set-shake').checked = this.settings.shake;
+    set('#vol-music', v.music ?? 0.7, '#vol-music-val');
+    const setRange = (id, val, labelId, fmt) => {
+      const el = $(id); if (!el) return;
+      el.value = val;
+      const lab = $(labelId); if (lab) lab.textContent = fmt(val);
+    };
+    setRange('#set-resolution', Math.round((this.settings.resolutionScale ?? 1) * 100), '#set-resolution-val', (x) => `${x}%`);
+    setRange('#set-fov', this.settings.fov ?? 64, '#set-fov-val', (x) => `${x}°`);
+    setRange('#set-shake-amount', Math.round((this.settings.shakeAmount ?? 1) * 100), '#set-shake-val', (x) => `${x}%`);
+    setRange('#set-voice-rate', Math.round((this.settings.voiceRate ?? 1.18) * 100), '#set-voice-rate-val', (x) => `${(x / 100).toFixed(2)}×`);
+    setRange('#set-steering-sens', Math.round((this.settings.steeringSens ?? 1) * 100), '#set-steering-sens-val', (x) => `${x}%`);
+    const chk = (id, val) => { const el = $(id); if (el) el.checked = !!val; };
+    chk('#set-voice-on', this.settings.voiceOn);
+    chk('#set-bloom', this.settings.bloom);
+    chk('#set-shadows', this.settings.shadows);
+    chk('#set-music-on', this.settings.musicOn !== false);
+    chk('#set-show-notes', this.settings.showNotes !== false);
     for (const btn of $$('#camera-default-row .seg-btn')) {
       btn.classList.toggle('active', Number(btn.getAttribute('data-cam')) === this.settings.defaultCamera);
     }
+    for (const btn of $$('#quality-row .seg-btn')) {
+      btn.classList.toggle('active', btn.getAttribute('data-quality') === (this.settings.quality || 'high'));
+    }
+    for (const btn of $$('#units-row .seg-btn')) {
+      btn.classList.toggle('active', btn.getAttribute('data-units') === (this.settings.units || 'kmh'));
+    }
+    for (const btn of $$('#weather-row .seg-btn')) {
+      btn.classList.toggle('active', btn.getAttribute('data-weather') === (this.settings.weather || 'auto'));
+    }
+    this._updateSpeedUnit();
   }
 
   _notifySettings() {
@@ -425,7 +477,9 @@ export class UI {
     const gearEl = $('#hud-gear');
     gearEl.textContent = state.gear < 0 ? 'R' : String(state.gear);
     gearEl.classList.toggle('rev', state.gear < 0);
-    $('#hud-speed').textContent = String(Math.round(state.speedKmh || 0));
+    const mph = this.settings.units === 'mph';
+    $('#hud-speed').textContent = String(Math.round((state.speedKmh || 0) * (mph ? 0.621371 : 1)));
+    this._updateSpeedUnit();
     $('#hud-time').textContent = formatTime(info.timeSec || 0);
     const splitEl = $('#hud-split');
     if (info.splitText) {
@@ -547,15 +601,56 @@ export class UI {
     volBind('#vol-engine', 'engine');
     volBind('#vol-effects', 'effects');
     volBind('#vol-voice', 'voice');
+    volBind('#vol-music', 'music');
     $('#set-voice-on')?.addEventListener('change', (e) => { this.settings.voiceOn = e.target.checked; this._notifySettings(); });
-    $('#set-bloom')?.addEventListener('change', (e) => { this.settings.bloom = e.target.checked; this._notifySettings(); });
-    $('#set-shadows')?.addEventListener('change', (e) => { this.settings.shadows = e.target.checked; this._notifySettings(); });
-    $('#set-shake')?.addEventListener('change', (e) => { this.settings.shake = e.target.checked; this._notifySettings(); });
+    $('#set-bloom')?.addEventListener('change', (e) => { this.settings.bloom = e.target.checked; this.settings.quality = 'custom'; this._syncSettingsControls(); this._notifySettings(); });
+    $('#set-shadows')?.addEventListener('change', (e) => { this.settings.shadows = e.target.checked; this.settings.quality = 'custom'; this._syncSettingsControls(); this._notifySettings(); });
+    $('#set-shake-amount')?.addEventListener('input', (e) => {
+      this.settings.shakeAmount = Number(e.target.value) / 100;
+      this._syncSettingsControls(); this._notifySettings();
+    });
     for (const btn of $$('#camera-default-row .seg-btn')) {
       btn.addEventListener('click', () => {
         this.settings.defaultCamera = Number(btn.getAttribute('data-cam'));
         this._syncSettingsControls();
         this._notifySettings();
+      });
+    }
+    // --- extended settings (v2) ---
+    const sliderBind = (id, apply) => {
+      $(id)?.addEventListener('input', (e) => { apply(Number(e.target.value)); this._syncSettingsControls(); this._notifySettings(); });
+    };
+    sliderBind('#set-resolution', (v) => { this.settings.resolutionScale = v / 100; this.settings.quality = 'custom'; });
+    sliderBind('#set-fov', (v) => { this.settings.fov = v; });
+    sliderBind('#set-voice-rate', (v) => { this.settings.voiceRate = v / 100; });
+    sliderBind('#set-steering-sens', (v) => { this.settings.steeringSens = v / 100; });
+    $('#set-music-on')?.addEventListener('change', (e) => { this.settings.musicOn = e.target.checked; this._notifySettings(); });
+    $('#set-show-notes')?.addEventListener('change', (e) => { this.settings.showNotes = e.target.checked; this._notifySettings(); });
+    const presets = {
+      low: { bloom: false, shadows: false, resolutionScale: 0.7 },
+      medium: { bloom: true, shadows: true, resolutionScale: 0.85 },
+      high: { bloom: true, shadows: true, resolutionScale: 1 },
+      ultra: { bloom: true, shadows: true, resolutionScale: 1 },
+    };
+    for (const btn of $$('#quality-row .seg-btn')) {
+      btn.addEventListener('click', () => {
+        const q = btn.getAttribute('data-quality');
+        this.settings.quality = q;
+        Object.assign(this.settings, presets[q] || {});
+        this._syncSettingsControls();
+        this._notifySettings();
+      });
+    }
+    for (const btn of $$('#units-row .seg-btn')) {
+      btn.addEventListener('click', () => {
+        this.settings.units = btn.getAttribute('data-units');
+        this._syncSettingsControls(); this._notifySettings();
+      });
+    }
+    for (const btn of $$('#weather-row .seg-btn')) {
+      btn.addEventListener('click', () => {
+        this.settings.weather = btn.getAttribute('data-weather');
+        this._syncSettingsControls(); this._notifySettings();
       });
     }
     $('#btn-reset-defaults')?.addEventListener('click', () => {
