@@ -5,6 +5,16 @@ name: Build RALLYGON exe
 
 on:
   workflow_dispatch:
+  push:
+    branches: ['arena/**']
+    paths:
+      - 'index.html'
+      - 'src/**'
+      - 'electron/**'
+      - 'tools/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/build-exe.yml'
 
 jobs:
   build-win:
