@@ -1,4 +1,7 @@
 node_modules/
 dist/
+build-app/
+dist-exe/
+vendor/
 .DS_Store
 *.log

@@ -1,18 +1,32 @@
 {
   "name": "rallygon",
   "version": "1.0.0",
-  "description": "RALLYGON — ultra-realistic 3D rally racing simulator (Three.js + Cannon-es). WRC / Group B physics, 3 cars, 3 stages, co-driver pace notes, bilingual RU/EN.",
+  "description": "RALLYGON \u2014 ultra-realistic 3D rally racing simulator (Three.js + Cannon-es). WRC / Group B physics, 3 cars, 3 stages, co-driver pace notes, bilingual RU/EN.",
   "type": "module",
   "private": true,
   "scripts": {
     "start": "python3 -m http.server 8000 --bind 0.0.0.0",
     "dev": "python3 -m http.server 8000 --bind 0.0.0.0",
-    "check": "node scripts/check_syntax.mjs"
+    "check": "node scripts/check_syntax.mjs",
+    "dist:win": "node tools/html-to-exe.mjs",
+    "dist:stage": "node tools/html-to-exe.mjs --stage-only",
+    "dist:win:nsis": "node tools/html-to-exe.mjs --target=nsis"
   },
   "dependencies": {
     "cannon-es": "^0.20.0",
     "three": "^0.160.0"
   },
-  "keywords": ["rally", "racing", "three.js", "cannon-es", "wrc", "rally-simulator"],
-  "license": "MIT"
+  "keywords": [
+    "rally",
+    "racing",
+    "three.js",
+    "cannon-es",
+    "wrc",
+    "rally-simulator"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
 }
