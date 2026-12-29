@@ -136,13 +136,19 @@ function withTimeout(promise, ms) {
   ]);
 }
 
+// Real bundled assets (assets/, from the three.js r160 examples — see ASSETS.md).
+// Local files load instantly and work offline/in the exe; CDN copies remain
+// as fallbacks for the web build if the bundle is ever incomplete.
 const HDRI_URLS = [
+  './assets/hdri/blouberg_sunrise_2_1k.hdr',
+  './assets/hdri/venice_sunset_1k.hdr',
   'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/textures/equirectangular/venice_sunset_1k.hdr',
   'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/textures/equirectangular/kloppenheim_06_puresky_1k.hdr',
 ];
 
 const GLB_URLS = [
-  'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/models/gltf/Xe_glTF/Xe.glb',
+  './assets/models/ferrari.glb',
+  'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/models/gltf/ferrari.glb',
 ];
 
 export async function loadAssets(onProgress) {
@@ -161,6 +167,26 @@ export async function loadAssets(onProgress) {
     mud: { map: mud, bump: mud },
     checker: makeCheckerTexture(),
   };
+
+  // Real grass PBR (diffuse + normal map) bundled in assets/textures/.
+  // Applied to the terrain in TrackBuilder; procedural vertex colours remain
+  // as the large-scale tint, this adds photographic detail up close.
+  try {
+    const tl = new THREE.TextureLoader();
+    const [gMap, gNm] = await Promise.all([
+      withTimeout(tl.loadAsync('./assets/textures/grasslight-big.jpg'), 8000),
+      withTimeout(tl.loadAsync('./assets/textures/grasslight-big-nm.jpg'), 8000),
+    ]);
+    for (const t of [gMap, gNm]) {
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(140, 140);
+      t.anisotropy = 8;
+    }
+    gMap.colorSpace = THREE.SRGBColorSpace;
+    textures.grass = { map: gMap, normalMap: gNm };
+  } catch (e) {
+    textures.grass = null;
+  }
   report(0.35, 'loading.hdri');
   await tick();
 
@@ -185,12 +211,13 @@ export async function loadAssets(onProgress) {
 
   // --- Optional decorative GLB parked car (spectator/showroom flavour), fully optional ---
   let parkedCar = null;
-  try {
-    const gltf = new GLTFLoader();
-    const model = await withTimeout(gltf.loadAsync(GLB_URLS[0]), 5000);
-    parkedCar = model.scene;
-  } catch (e) {
-    parkedCar = null; // procedural cars remain the stars
+  for (const url of GLB_URLS) {
+    try {
+      const gltf = new GLTFLoader();
+      const model = await withTimeout(gltf.loadAsync(url), 8000);
+      parkedCar = model.scene;
+      break;
+    } catch (e) { /* try next source */ }
   }
 
   report(0.85, 'loading.car');

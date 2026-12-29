@@ -10,6 +10,7 @@ on:
     paths:
       - 'index.html'
       - 'src/**'
+      - 'assets/**'
       - 'electron/**'
       - 'tools/**'
       - 'package.json'

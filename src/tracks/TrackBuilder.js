@@ -40,7 +40,7 @@ function ribbonGeometry(track, sStart, sEnd, halfW, lateralCenter, yOffset, vSca
   return geo;
 }
 
-function buildTerrain(track, stage) {
+function buildTerrain(track, stage, textures) {
   const b = track.bounds;
   const segSize = 5;
   const w = b.maxX - b.minX, d = b.maxZ - b.minZ;
@@ -64,6 +64,8 @@ function buildTerrain(track, stage) {
   const cGrass = new THREE.Color(pal.grass), cGrassDark = new THREE.Color(pal.grassDark);
   const cRock = new THREE.Color(pal.rock), cDirt = new THREE.Color(pal.dirt);
   const cSnow = new THREE.Color(0xeef2f5);
+  const grassTex = (textures && textures.grass && textures.grass.map) ? textures.grass : null;
+  const cWhite = new THREE.Color(0xffffff);
   const colors = new Float32Array(pos.count * 3);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
@@ -73,10 +75,14 @@ function buildTerrain(track, stage) {
     const slope = 1 - norm.getY(i);
     _c.lerp(cRock, smoothstep(0.22, 0.45, slope));
     if (pal.snowLine < 900) _c.lerp(cSnow, smoothstep(pal.snowLine, pal.snowLine + 45, y) * (1 - smoothstep(0.3, 0.55, slope)));
+    if (grassTex) _c.lerp(cWhite, 0.45); // photo grass multiplies vertex colour: keep it bright
     colors[i * 3] = _c.r; colors[i * 3 + 1] = _c.g; colors[i * 3 + 2] = _c.b;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.97, metalness: 0.0 });
+  const mat = new THREE.MeshStandardMaterial({
+    vertexColors: true, roughness: 0.97, metalness: 0.0,
+    ...(grassTex ? { map: grassTex.map, normalMap: grassTex.normalMap, normalScale: new THREE.Vector2(0.55, 0.55) } : {}),
+  });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   return mesh;
@@ -515,7 +521,7 @@ export function buildStage(track, assets) {
   const colliders = [];
   const updaters = [];
 
-  group.add(buildTerrain(track, stage));
+  group.add(buildTerrain(track, stage, assets.textures));
   group.add(buildRoad(track, stage, assets.textures));
   group.add(buildStartArea(track, stage, assets.textures, colliders));
   if (stage.features3d.guardrail) group.add(buildGuardrails(track, colliders));

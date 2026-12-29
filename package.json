@@ -10,7 +10,9 @@
     "check": "node scripts/check_syntax.mjs",
     "dist:win": "node tools/html-to-exe.mjs",
     "dist:stage": "node tools/html-to-exe.mjs --stage-only",
-    "dist:win:nsis": "node tools/html-to-exe.mjs --target=nsis"
+    "dist:win:nsis": "node tools/html-to-exe.mjs --target=nsis",
+    "serve": "node tools/serve.mjs",
+    "play": "node tools/serve.mjs --open"
   },
   "dependencies": {
     "cannon-es": "^0.20.0",

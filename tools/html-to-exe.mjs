@@ -57,6 +57,9 @@ fs.mkdirSync(path.join(stageDir, 'electron'), { recursive: true });
 
 fs.copyFileSync(path.join(repoRoot, 'electron', 'main.cjs'), path.join(stageDir, 'electron', 'main.cjs'));
 fs.cpSync(path.join(repoRoot, 'src'), path.join(stageDir, 'src'), { recursive: true });
+if (fs.existsSync(path.join(repoRoot, 'assets'))) {
+  fs.cpSync(path.join(repoRoot, 'assets'), path.join(stageDir, 'assets'), { recursive: true });
+}
 
 // --- three/addons closure: every addon the game imports + transitive deps ---
 const jsmRoot = path.join(threePkg, 'examples', 'jsm');
@@ -119,14 +122,8 @@ html = html
 fs.writeFileSync(path.join(stageDir, 'index.html'), html);
 log(html === before ? 'index.html import map: no CDN URLs matched (already local?).' : 'index.html import map rewritten to local vendor/.');
 
-// --- AssetLoader: drop optional remote HDRI/GLB in the exe build (instant offline start) ---
-const loaderPath = path.join(stageDir, 'src', 'core', 'AssetLoader.js');
-let loader = fs.readFileSync(loaderPath, 'utf8');
-loader = loader
-  .replace(/const HDRI_URLS = \[[\s\S]*?\];/, 'const HDRI_URLS = []; // exe build: procedural env (offline)')
-  .replace(/const GLB_URLS = \[[\s\S]*?\];/, 'const GLB_URLS = []; // exe build: no remote models (offline)');
-fs.writeFileSync(loaderPath, loader);
-log('AssetLoader staged in offline mode (no remote HDRI/GLB fetches).');
+// Local HDRI/GLB/grass assets are staged above, so the exe loads them offline.
+log('Bundled local assets (HDRI, Ferrari GLB, grass PBR) staged for the exe.');
 
 // --- staging package.json with electron-builder config ---
 let electronVersion = '45.0.0';
@@ -144,7 +141,7 @@ const stagePkg = {
     appId: 'com.rallygon.game',
     productName: 'RALLYGON',
     directories: { output: '../dist-exe' },
-    files: ['index.html', 'src/**', 'vendor/**', 'electron/main.cjs', 'package.json'],
+    files: ['index.html', 'src/**', 'assets/**', 'vendor/**', 'electron/main.cjs', 'package.json'],
     win: { target, artifactName: 'RALLYGON.exe' },
     portable: { artifactName: 'RALLYGON.exe' },
     asar: true,
