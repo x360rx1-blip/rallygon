@@ -139,15 +139,25 @@ function withTimeout(promise, ms) {
 // Real bundled assets (assets/, from the three.js r160 examples — see ASSETS.md).
 // Local files load instantly and work offline/in the exe; CDN copies remain
 // as fallbacks for the web build if the bundle is ever incomplete.
-const HDRI_URLS = [
-  './assets/hdri/blouberg_sunrise_2_1k.hdr',
-  './assets/hdri/venice_sunset_1k.hdr',
+// Per-stage HDRI skies bundled in assets/hdri/ (see ASSETS.md for sources).
+const ENV_FILES = {
+  sunrise: './assets/hdri/blouberg_sunrise_2_1k.hdr',
+  sunset: './assets/hdri/venice_sunset_1k.hdr',
+  forest: './assets/hdri/forest.hdr',
+  evening: './assets/hdri/evening_road_01_puresky_1k.hdr',
+};
+const ENV_CDN_FALLBACK = [
   'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/textures/equirectangular/venice_sunset_1k.hdr',
   'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/textures/equirectangular/kloppenheim_06_puresky_1k.hdr',
 ];
 
+// Real GLB vehicles bundled in assets/models/ (see ASSETS.md): Ferrari,
+// the Babylon.js demo car and the Cesium milk truck — parked by the start
+// arch as showcase cars. CDN Ferrari is only a last-resort fallback.
 const GLB_URLS = [
   './assets/models/ferrari.glb',
+  './assets/models/babylon-car.glb',
+  './assets/models/cesium-milk-truck.glb',
   'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/models/gltf/ferrari.glb',
 ];
 
@@ -179,7 +189,7 @@ export async function loadAssets(onProgress) {
     ]);
     for (const t of [gMap, gNm]) {
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
-      t.repeat.set(140, 140);
+      t.repeat.set(70, 70);
       t.anisotropy = 8;
     }
     gMap.colorSpace = THREE.SRGBColorSpace;
@@ -187,42 +197,81 @@ export async function loadAssets(onProgress) {
   } catch (e) {
     textures.grass = null;
   }
+
+  // More real photographic/PBR textures bundled in assets/textures/
+  // (BabylonJS/Assets, CC BY 4.0 — see ASSETS.md). All optional: any
+  // failure simply leaves the procedural material in place.
+  const loadTex = async (url, { srgb = false, rx = 1, ry = 1 } = {}) => {
+    try {
+      const t = await withTimeout(new THREE.TextureLoader().loadAsync(url), 8000);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(rx, ry);
+      t.anisotropy = 8;
+      if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    } catch (e) { return null; }
+  };
+  textures.tree = await loadTex('./assets/textures/tree.png');
+  const rockMap = await loadTex('./assets/textures/rock.png', { srgb: true });
+  const rockNm = await loadTex('./assets/textures/rockn.png');
+  textures.rock = (rockMap || rockNm) ? { map: rockMap, normalMap: rockNm } : null;
+  const rgMap = await loadTex('./assets/textures/rockyGround_basecolor.png', { srgb: true, rx: 3 });
+  const rgNm = await loadTex('./assets/textures/rockyGround_normal.png', { rx: 3 });
+  const rgRough = await loadTex('./assets/textures/rockyGround_metalRough.png', { rx: 3 });
+  textures.rockyGround = (rgMap || rgNm) ? { map: rgMap, normalMap: rgNm, roughnessMap: rgRough } : null;
+  textures.sand = await loadTex('./assets/textures/sand.jpg', { srgb: true, rx: 3 });
+  textures.dirt = await loadTex('./assets/textures/dirt.jpg', { srgb: true, rx: 3 });
+  const asMap = await loadTex('./assets/textures/asphalt_02_diff_1k.jpg', { srgb: true, rx: 2 });
+  const asRough = await loadTex('./assets/textures/asphalt_02_rough_1k.jpg', { rx: 2 });
+  textures.asphaltPhoto = asMap ? { map: asMap, roughnessMap: asRough } : null;
+
   report(0.35, 'loading.hdri');
   await tick();
 
-  // --- Real HDRI from CDN, with graceful procedural fallback (handled by caller via envTexture=null) ---
-  let envTexture = null;
+  // --- Real HDRI skies: bundled per-stage set, CDN only as last resort ---
+  const envTextures = {};
   const rgbe = new RGBELoader();
-  for (const url of HDRI_URLS) {
+  for (const [key, file] of Object.entries(ENV_FILES)) {
     try {
-      const tex = await withTimeout(rgbe.loadAsync(url), 6000);
+      const tex = await withTimeout(rgbe.loadAsync(file), 9000);
       tex.mapping = THREE.EquirectangularReflectionMapping;
-      envTexture = tex;
-      messages.push('loading.hdriOk');
-      break;
+      envTextures[key] = tex;
     } catch (e) {
-      // try next source, then fall back
+      envTextures[key] = null;
     }
   }
-  if (!envTexture) messages.push('loading.hdriFallback');
+  let envTexture = envTextures.sunrise || envTextures.sunset || envTextures.forest || envTextures.evening || null;
+  if (!envTexture) {
+    for (const url of ENV_CDN_FALLBACK) {
+      try {
+        const tex = await withTimeout(rgbe.loadAsync(url), 6000);
+        tex.mapping = THREE.EquirectangularReflectionMapping;
+        envTexture = tex;
+        envTextures.sunset = tex;
+        break;
+      } catch (e) { /* next */ }
+    }
+  }
+  messages.push(envTexture ? 'loading.hdriOk' : 'loading.hdriFallback');
 
   report(0.62, 'loading.world');
   await tick();
 
   // --- Optional decorative GLB parked car (spectator/showroom flavour), fully optional ---
-  let parkedCar = null;
+  const parkedCars = [];
   for (const url of GLB_URLS) {
+    if (parkedCars.length >= 3) break;
     try {
       const gltf = new GLTFLoader();
       const model = await withTimeout(gltf.loadAsync(url), 8000);
-      parkedCar = model.scene;
-      break;
+      parkedCars.push(model.scene);
     } catch (e) { /* try next source */ }
   }
+  const parkedCar = parkedCars[0] || null;
 
   report(0.85, 'loading.car');
   await tick();
   report(1.0, 'loading.world');
 
-  return { textures, envTexture, parkedCar, messages };
+  return { textures, envTexture, envTextures, parkedCar, parkedCars, messages };
 }

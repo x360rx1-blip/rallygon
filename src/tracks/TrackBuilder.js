@@ -75,7 +75,7 @@ function buildTerrain(track, stage, textures) {
     const slope = 1 - norm.getY(i);
     _c.lerp(cRock, smoothstep(0.22, 0.45, slope));
     if (pal.snowLine < 900) _c.lerp(cSnow, smoothstep(pal.snowLine, pal.snowLine + 45, y) * (1 - smoothstep(0.3, 0.55, slope)));
-    if (grassTex) _c.lerp(cWhite, 0.45); // photo grass multiplies vertex colour: keep it bright
+    if (grassTex) _c.lerp(cWhite, 0.6); // photo grass multiplies vertex colour: keep it bright
     colors[i * 3] = _c.r; colors[i * 3 + 1] = _c.g; colors[i * 3 + 2] = _c.b;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
@@ -95,9 +95,17 @@ function buildRoad(track, stage, textures) {
 
   // shoulder (visible gravel/dirt strip under the road edges)
   const shoulderGeo = ribbonGeometry(track, 0, track.length, track.halfWidth + 2.6, 0, 0.03);
+  const shoulderPhoto =
+    stage.surface === 'mud' && textures.dirt ? textures.dirt :
+    stage.surface === 'tarmac' && textures.rockyGround && textures.rockyGround.map ? textures.rockyGround.map :
+    textures.sand ? textures.sand : null;
   const shoulderMat = new THREE.MeshStandardMaterial({
-    map: textures.gravel.map, bumpMap: textures.gravel.bump, bumpScale: 0.4,
-    color: stage.surface === 'mud' ? 0x8a7358 : 0xa89070, roughness: 1.0,
+    map: shoulderPhoto || textures.gravel.map,
+    ...(shoulderPhoto && textures.rockyGround && shoulderPhoto === textures.rockyGround.map
+      ? { normalMap: textures.rockyGround.normalMap, roughnessMap: textures.rockyGround.roughnessMap }
+      : {}),
+    ...(!shoulderPhoto ? { bumpMap: textures.gravel.bump, bumpScale: 0.4 } : {}),
+    color: stage.surface === 'mud' ? 0x9a8468 : 0xb8a888, roughness: 1.0,
     polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
   });
   const shoulder = new THREE.Mesh(shoulderGeo, shoulderMat);
@@ -106,8 +114,12 @@ function buildRoad(track, stage, textures) {
 
   // driving surface
   const roadGeo = ribbonGeometry(track, 0, track.length, track.halfWidth, 0, 0.07);
+  const photoAsphalt = (stage.surface === 'tarmac' && textures.asphaltPhoto && textures.asphaltPhoto.map)
+    ? textures.asphaltPhoto : null;
   const roadMat = new THREE.MeshStandardMaterial({
-    map: tex.map, bumpMap: tex.bump, bumpScale: stage.surface === 'tarmac' ? 0.15 : 0.5,
+    map: photoAsphalt ? photoAsphalt.map : tex.map,
+    bumpMap: tex.bump, bumpScale: photoAsphalt ? 0.08 : (stage.surface === 'tarmac' ? 0.15 : 0.5),
+    ...(photoAsphalt && photoAsphalt.roughnessMap ? { roughnessMap: photoAsphalt.roughnessMap } : {}),
     roughness: stage.surface === 'tarmac' ? 0.82 : stage.surface === 'mud' ? 0.62 : 0.98,
     metalness: 0.0, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2,
   });
@@ -332,36 +344,79 @@ function scatterPositions(track, count, rand, minDistFromRoad) {
   return out;
 }
 
-function buildVegetation(track, stage, colliders) {
+function buildVegetation(track, stage, colliders, textures) {
   const group = new THREE.Group();
   const rand = seededRand(track.seed + 777);
   const pal = stage.palette;
   const { trunk, foliage } = treeGeometries(stage);
   const spots = scatterPositions(track, stage.vegetation.count, rand, track.halfWidth + 7);
+  const treeTex = textures && textures.tree;
 
   const trunkMat = new THREE.MeshStandardMaterial({ color: pal.trunk, roughness: 1 });
-  const folMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 });
   const trunks = new THREE.InstancedMesh(trunk, trunkMat, spots.length);
-  const crowns = new THREE.InstancedMesh(foliage, folMat, spots.length);
   const dummy = new THREE.Object3D();
   const cA = new THREE.Color(pal.foliage), cB = new THREE.Color(pal.foliage2);
+  const transforms = [];
   spots.forEach((sp, i) => {
     const sc = 0.8 + rand() * 0.9;
+    const rotY = rand() * Math.PI * 2;
+    const tint = rand();
     dummy.position.set(sp.x, sp.y - 0.15, sp.z);
-    dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+    dummy.rotation.set(0, rotY, 0);
     dummy.scale.setScalar(sc);
     dummy.updateMatrix();
     trunks.setMatrixAt(i, dummy.matrix);
-    crowns.setMatrixAt(i, dummy.matrix);
-    _c.lerpColors(cA, cB, rand());
-    crowns.setColorAt(i, _c);
+    transforms.push({ matrix: dummy.matrix.clone(), sc, tint, near: sp.dist < 75 });
     if (sp.dist < 42) {
-      colliders.push({ type: 'box', x: sp.x, y: sp.y + 1.6, z: sp.z, hx: 0.42 * sc, hy: 1.9 * sc, hz: 0.42 * sc, yaw: dummy.rotation.y });
+      colliders.push({ type: 'box', x: sp.x, y: sp.y + 1.6, z: sp.z, hx: 0.42 * sc, hy: 1.9 * sc, hz: 0.42 * sc, yaw: rotY });
     }
   });
-  trunks.castShadow = crowns.castShadow = true;
-  crowns.receiveShadow = true;
-  group.add(trunks, crowns);
+  trunks.castShadow = true;
+  group.add(trunks);
+
+  // Far forest: instanced cone pines (cheap at distance).
+  const coneIdx = [];
+  transforms.forEach((t, i) => { if (!treeTex || !t.near) coneIdx.push(i); });
+  if (coneIdx.length) {
+    const folMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 });
+    const crowns = new THREE.InstancedMesh(foliage, folMat, coneIdx.length);
+    coneIdx.forEach((srcIdx, k) => {
+      crowns.setMatrixAt(k, transforms[srcIdx].matrix);
+      _c.lerpColors(cA, cB, transforms[srcIdx].tint);
+      crowns.setColorAt(k, _c);
+    });
+    crowns.castShadow = crowns.receiveShadow = true;
+    group.add(crowns);
+  }
+
+  // Near/mid trees: crossed planes with the photographic tree texture
+  // (assets/textures/tree.png, BabylonJS/Assets CC BY — see ASSETS.md).
+  if (treeTex) {
+    const photoIdx = [];
+    transforms.forEach((t, i) => { if (t.near) photoIdx.push(i); });
+    if (photoIdx.length) {
+      const p1 = new THREE.PlaneGeometry(6.6, 8.6);
+      p1.translate(0, 5.0, 0);
+      const p2 = p1.clone();
+      p2.rotateY(Math.PI / 2);
+      const photoGeo = mergeGeometries([p1, p2]);
+      const photoMat = new THREE.MeshStandardMaterial({
+        map: treeTex, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 1, metalness: 0,
+      });
+      const photos = new THREE.InstancedMesh(photoGeo, photoMat, photoIdx.length);
+      photos.customDepthMaterial = new THREE.MeshDepthMaterial({
+        depthPacking: THREE.RGBADepthPacking, map: treeTex, alphaTest: 0.42,
+      });
+      const cWhite = new THREE.Color(0xffffff);
+      photoIdx.forEach((srcIdx, k) => {
+        photos.setMatrixAt(k, transforms[srcIdx].matrix);
+        _c.copy(cWhite).multiplyScalar(0.82 + transforms[srcIdx].tint * 0.18).lerp(cB, 0.15);
+        photos.setColorAt(k, _c);
+      });
+      photos.castShadow = photos.receiveShadow = true;
+      group.add(photos);
+    }
+  }
 
   // bushes
   const bushSpots = scatterPositions(track, stage.vegetation.bushCount, rand, track.halfWidth + 3.5);
@@ -386,7 +441,11 @@ function buildVegetation(track, stage, colliders) {
   const rockCount = stage.id === 'monte' ? 130 : 70;
   const rockSpots = scatterPositions(track, rockCount, rand, track.halfWidth + 3);
   const rockGeo = new THREE.DodecahedronGeometry(1, 0);
-  const rockMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true });
+  const rockTex = textures && textures.rock && textures.rock.map ? textures.rock : null;
+  const rockMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff, roughness: 0.95, flatShading: true,
+    ...(rockTex ? { map: rockTex.map, normalMap: rockTex.normalMap } : {}),
+  });
   const rocks = new THREE.InstancedMesh(rockGeo, rockMat, rockSpots.length);
   const cRockA = new THREE.Color(pal.rock), cRockB = new THREE.Color(0x5d574c);
   rockSpots.forEach((sp, i) => {
@@ -527,7 +586,7 @@ export function buildStage(track, assets) {
   if (stage.features3d.guardrail) group.add(buildGuardrails(track, colliders));
   if (stage.features3d.markerPosts) group.add(buildMarkerPosts(track));
   if (stage.features3d.hayBales && stage.id !== 'monte') group.add(buildHayBales(track, colliders));
-  group.add(buildVegetation(track, stage, colliders));
+  group.add(buildVegetation(track, stage, colliders, assets.textures));
   if (stage.features3d.buildings) group.add(buildBuildings(track, colliders));
 
   let shaftsGroup = null;
@@ -559,24 +618,38 @@ export function buildStage(track, assets) {
   const hemi = new THREE.HemisphereLight(stage.palette.hemiSky, stage.palette.hemiGround, stage.surface === 'mud' ? 0.85 : 0.65);
   group.add(hemi);
 
-  // optional parked GLB car near the start (spectator flavour)
-  if (assets.parkedCar) {
+  // Real GLB showcase vehicles parked by the start arch (assets/models/, see ASSETS.md):
+  // Ferrari, Babylon demo car, Cesium milk truck.
+  const parkedList = (assets.parkedCars && assets.parkedCars.length)
+    ? assets.parkedCars
+    : (assets.parkedCar ? [assets.parkedCar] : []);
+  const slots = [
+    { s: 16, side: 1, len: 4.5 },
+    { s: 25, side: -1, len: 4.5 },
+    { s: 34, side: 1, len: 6.2 },
+  ];
+  parkedList.slice(0, slots.length).forEach((model, idx) => {
     try {
-      const car = assets.parkedCar.clone(true);
+      const car = model.clone(true);
       const box = new THREE.Box3().setFromObject(car);
       const size = new THREE.Vector3(); box.getSize(size);
       const longest = Math.max(size.x, size.z) || 1;
-      const scale = 4.4 / longest;
+      const scale = slots[idx].len / longest;
       car.scale.setScalar(scale);
-      car.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
-      const f = track.frameAtS(20, track.halfWidth + 7);
+      car.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      const lat = (track.halfWidth + 6.5) * slots[idx].side;
+      const f = track.frameAtS(slots[idx].s, lat);
       const gy = track.heightAt(f.pos.x, f.pos.z);
       const center = new THREE.Vector3(); box.getCenter(center);
       car.position.set(f.pos.x - center.x * scale, gy - box.min.y * scale, f.pos.z - center.z * scale);
-      car.rotation.y = Math.atan2(f.tangent.x, f.tangent.z) + Math.PI;
+      // align the model's long axis with the road tangent, nose toward the road
+      car.rotation.y = size.x > size.z
+        ? Math.atan2(-f.tangent.z, f.tangent.x)
+        : Math.atan2(f.tangent.x, f.tangent.z);
+      if (slots[idx].side < 0) car.rotation.y += Math.PI;
       group.add(car);
     } catch (e) { /* decorative only */ }
-  }
+  });
 
   return {
     group, colliders, sun, sunDir, hemi, updaters,

@@ -179,3 +179,11 @@ Real assets downloaded from the three.js r160 examples (MIT, see `assets/ASSETS.
 
 - **Play in browser:** double-click `RUN_GAME.bat` (Node.js only; opens http://127.0.0.1:8000). Never open `index.html` via `file://` — browsers block ES modules there.
 - **Build the exe:** double-click `BUILD_EXE.bat` → `dist-exe/RALLYGON.exe`.
+
+## v3: настоящие ассеты из интернета
+
+Скачаны с GitHub и встроены в репозиторий (подробно — `assets/ASSETS.md`): HDRI-небо на каждый этап (рассвет/закат/лес — отражения на машинах), три настоящие GLB-машины у старта (Ferrari, Babylon car, Cesium Milk Truck), фотографические PBR-текстуры асфальта, скалы, песчаного и грязевого обочин, фото-деревья с альфой вместо конусов вблизи. Всё это попадает и в exe — сборка полностью офлайн.
+
+## v3: real assets from the internet
+
+Downloaded from GitHub and bundled (see `assets/ASSETS.md`): per-stage HDRI skies (sunrise/sunset/forest reflections), three real GLB vehicles at the start line (Ferrari, Babylon car, Cesium Milk Truck), photographic asphalt/rock/sand/dirt PBR textures, and alpha photo trees replacing the cones up close. All of it is included in the exe — the build is fully offline.
