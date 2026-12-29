@@ -165,3 +165,25 @@ npm run dist:stage      # only prepare the offline build in build-app/
 ```
 
 The same exe is built by GitHub Actions on a Windows runner: **Actions → Build RALLYGON exe → Run workflow**, download it from the run's artifact.
+
+## Реальные ассеты и запуск в один клик (Windows)
+
+В репозиторий встроены настоящие ассеты из интернета (three.js r160, MIT — см. `assets/ASSETS.md`): HDRI-небо (рассвет/закат) для отражений, 3D-машина Ferrari у старта и фотографическая текстура травы с нормал-мапой на террейн. Игра и exe работают полностью офлайн.
+
+- **Играть в браузере:** двойной клик по `RUN_GAME.bat` (нужен только Node.js; сам откроет http://127.0.0.1:8000). `index.html` напрямую не открывать — браузер блокирует ES-модули на `file://`.
+- **Собрать exe:** двойной клик по `BUILD_EXE.bat` → `dist-exe/RALLYGON.exe`.
+
+## Real bundled assets & one-click Windows launch
+
+Real assets downloaded from the three.js r160 examples (MIT, see `assets/ASSETS.md`) are bundled in `assets/`: sunrise/sunset HDRIs for reflections, a real Ferrari GLB parked at the start, and a photographic grass PBR set on the terrain. The game and the exe run fully offline.
+
+- **Play in browser:** double-click `RUN_GAME.bat` (Node.js only; opens http://127.0.0.1:8000). Never open `index.html` via `file://` — browsers block ES modules there.
+- **Build the exe:** double-click `BUILD_EXE.bat` → `dist-exe/RALLYGON.exe`.
+
+## v3: настоящие ассеты из интернета
+
+Скачаны с GitHub и встроены в репозиторий (подробно — `assets/ASSETS.md`): HDRI-небо на каждый этап (рассвет/закат/лес — отражения на машинах), три настоящие GLB-машины у старта (Ferrari, Babylon car, Cesium Milk Truck), фотографические PBR-текстуры асфальта, скалы, песчаного и грязевого обочин, фото-деревья с альфой вместо конусов вблизи. Всё это попадает и в exe — сборка полностью офлайн.
+
+## v3: real assets from the internet
+
+Downloaded from GitHub and bundled (see `assets/ASSETS.md`): per-stage HDRI skies (sunrise/sunset/forest reflections), three real GLB vehicles at the start line (Ferrari, Babylon car, Cesium Milk Truck), photographic asphalt/rock/sand/dirt PBR textures, and alpha photo trees replacing the cones up close. All of it is included in the exe — the build is fully offline.

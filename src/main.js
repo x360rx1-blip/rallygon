@@ -144,6 +144,23 @@ function rebuildCarOnly(carId) {
   syncCarVisual(0);
 }
 
+let pmremGen = null;
+const _stageEnvCache = new Map();
+
+// Per-stage real HDRI environment reflections (assets.envTextures):
+// Finland = sunrise, Monte Carlo = sunset, Wales = forest.
+function applyStageEnvironment(stageId) {
+  if (!assets || !pmremGen) return;
+  const key = stageId === 'monte' ? 'sunset' : stageId === 'wales' ? 'forest' : 'sunrise';
+  const tex = (assets.envTextures && assets.envTextures[key]) || assets.envTexture;
+  try {
+    if (!_stageEnvCache.has(key)) {
+      _stageEnvCache.set(key, tex ? pmremGen.fromEquirectangular(tex).texture : makeOutdoorEnvTexture(pmremGen));
+    }
+    scene.environment = _stageEnvCache.get(key);
+  } catch (e) { /* keep previous environment */ }
+}
+
 function rebuildAll(stageId, carId) {
   stageDef = getStageSafe(stageId);
   track = getTrackData(stageId);
@@ -164,6 +181,7 @@ function rebuildAll(stageId, carId) {
   scene.add(stageBuilt.group);
   scene.fog = new THREE.FogExp2(stageDef.palette.fogColor, stageDef.palette.fogDensity);
   renderer.toneMappingExposure = stageDef.palette.exposure;
+  applyStageEnvironment(stageId);
 
   world = createWorld();
   vehicle = new Vehicle(world, carDef, track);
@@ -384,13 +402,16 @@ function updateCamera(dt, state) {
   landShake = Math.max(0, landShake - dt * 1.4);
 
   if (mode === 'menu' || mode === 'loading') {
-    const a = tNow * 0.14;
-    _v1.set(pos.x + Math.sin(a) * 8.5, pos.y + 2.1, pos.z + Math.cos(a) * 8.5);
+    const a = tNow * 0.11;
+    _v1.set(pos.x + Math.sin(a) * 10.5, pos.y + 1.7, pos.z + Math.cos(a) * 10.5);
     if (snapCamera) { camera.position.copy(_v1); snapCamera = false; }
     else camera.position.lerp(_v1, Math.min(1, dt * 2.2));
     camera.up.set(0, 1, 0);
-    camera.lookAt(pos.x, pos.y + 0.3, pos.z);
-    if (Math.abs(camera.fov - 58) > 0.1) { camera.fov = 58; camera.updateProjectionMatrix(); }
+    _v2.set(1, 0, 0).applyQuaternion(vehicle.body.quaternion);
+    _v2.y = 0;
+    if (_v2.lengthSq() < 1e-4) _v2.set(1, 0, 0); else _v2.normalize();
+    camera.lookAt(pos.x + _v2.x * 1.8, pos.y + 0.45, pos.z + _v2.z * 1.8);
+    if (Math.abs(camera.fov - 55) > 0.1) { camera.fov = 55; camera.updateProjectionMatrix(); }
     return;
   }
 
@@ -777,7 +798,8 @@ async function boot() {
   for (const m of assets.messages) ui.logLoad(m);
 
   // environment reflections: real HDRI if it loaded, polished procedural room otherwise
-  const pmrem = new THREE.PMREMGenerator(renderer);
+  pmremGen = new THREE.PMREMGenerator(renderer);
+  const pmrem = pmremGen;
   try {
     if (assets.envTexture) {
       scene.environment = pmrem.fromEquirectangular(assets.envTexture).texture;
